@@ -83,6 +83,8 @@ function Portfolio() {
   return (
     <div ref={rootRef} className="relative min-h-screen">
       {booting && <BootIntro onDone={() => setBooting(false)} />}
+      <CyberAudio />
+
 
       {/* NAV */}
       <header

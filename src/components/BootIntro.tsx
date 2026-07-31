@@ -16,6 +16,7 @@ const LINES: Line[] = [
   { at: 4500, text: "  > SIEM: Splunk · QRadar · Sentinel · Wazuh", tone: "ok" },
   { at: 5000, text: "  > Security Automation (Python)   ONLINE", tone: "ok" },
   { at: 5500, text: "[CERT] CEHv12 · CNSP · CCEP · AWS CCP .... VALID", tone: "hot" },
+  { at: 5900, text: "[CERT] CPENT · CEHv13 Practical ..... IN PROGRESS", tone: "warn" },
   { at: 6200, text: "[EDU ] B.Tech CSE — KL University · CGPA 9.15", tone: "dim" },
   { at: 6900, text: "[PROJ] GHOST · CyberLock · RFP Analyzer .. LOADED", tone: "ok" },
   { at: 7600, text: "[WARN] 0 threats detected in this session", tone: "warn" },

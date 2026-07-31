@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { BootIntro } from "@/components/BootIntro";
+import { CyberAudio } from "@/components/CyberAudio";
 import { MatrixRain } from "@/components/MatrixRain";
 import { profile } from "@/data/profile";
 import { useReveal, useTypedRotator } from "@/hooks/use-portfolio";
@@ -82,6 +83,8 @@ function Portfolio() {
   return (
     <div ref={rootRef} className="relative min-h-screen">
       {booting && <BootIntro onDone={() => setBooting(false)} />}
+      <CyberAudio />
+
 
       {/* NAV */}
       <header

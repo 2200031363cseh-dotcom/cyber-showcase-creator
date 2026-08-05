@@ -22,7 +22,7 @@ export const profile = {
     { name: "Certified Cybersecurity Educator Professional (CCEP)", issuer: "CCEP", date: "Nov 2025", status: "Certified" },
     { name: "AWS Certified Cloud Practitioner (CLF-C01)", issuer: "Amazon Web Services", date: "2024", status: "Certified" },
     { name: "Certified Network Security Practitioner (CNSP)", issuer: "SecOps Group", date: "Nov 2025", status: "Certified" },
-    { name: "CEHv13 Practical", issuer: "EC-Council", date: "2026", status: "In Progress" },
+    { name: "CEHv13 Practical", issuer: "EC-Council", date: "Aug 2026", status: "Certified" },
     { name: "Certified Penetration Testing Professional (CPENT)", issuer: "EC-Council", date: "2026", status: "In Progress" },
     { name: "CCNA", issuer: "Cisco", date: "Preparing", status: "In Progress" },
   ],

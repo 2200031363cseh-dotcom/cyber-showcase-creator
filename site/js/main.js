@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { studioEnv, rotunda, glassShadow, chooseQuality, Q, PITCH, FRONT, SUN_AT, ACCENT } from './studio.js';
 import * as O from './objects.js';
+import { pacer, TOO_SOON } from './pace.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
 const { clamp, damp, smooth } = O;
@@ -295,7 +296,7 @@ let booted = false, lastY = scrollY, vel = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) { clock.last = now; return; }
-  if (now - clock.last < 11.5) return;                 // no need for more than about 60 to 80 frames a second
+  if (now - clock.last < TOO_SOON) return;             // no need for more than about 60 to 100 frames a second
   const raw = (now - clock.last) / 1000; clock.last = now;
   advance(now, raw, Math.min(raw, .05), true);
 }
@@ -334,20 +335,16 @@ function advance(now, raw, dt, draw) {
   if (!draw) return;
   if (++beat % Q.every === 0 || Math.abs(vel) > .05) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
-  govern(raw);
+  if (booted) govern(raw);
 }
 let beat = 0;
-// If frames come late for about half a second, do less work per frame.
-const recent = [];
-let rest = 0, stale = false;
-function govern(raw) {
-  if (raw > .4 || !booted || rest-- > 0) return;
-  recent.push(raw); if (recent.length < 28) return;
-  const mid = recent.sort((a, b) => a - b)[14]; recent.length = 0;
-  if (mid < .0205 || quality <= .6) return;
-  quality = Math.max(.6, quality * (mid > .034 ? .72 : .85)); Q.every = Math.min(3, Q.every + 1);
-  renderer.transmissionResolutionScale = Math.max(.42, renderer.transmissionResolutionScale * .85); rest = 20; stale = true;   // applied just before the next frame is drawn, so nothing flickers
-}
+let stale = false;
+const base = { every: Q.every, glass: Q.glass }, full = quality;
+const govern = pacer(full, Math.min(full, .75), (q) => {
+  quality = q; Q.every = q < full ? Math.min(3, base.every + 1) : base.every;
+  if (renderer) renderer.transmissionResolutionScale = Math.max(.42, base.glass * q / full);
+  stale = true;                                      // applied just before the next frame is drawn, so nothing flickers
+});
 addEventListener('resize', () => { stale = true; }); resize();
 
 const load = $('#load');

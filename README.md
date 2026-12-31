@@ -2,7 +2,11 @@
 
 Portfolio of a penetration tester. Red team, application security, SOC and secure builds.
 
-Live: https://veera-siva-abhiram.onrender.com/
+**Live website: https://veera-siva-abhiram.onrender.com/**
+
+[![Moving preview: a robot breaks the glass, a mask comes off, and three robots follow the mouse](video/preview.gif)](video/Abhiram-portfolio.mp4)
+
+[Watch the full video](video/Abhiram-portfolio.mp4) (47 seconds, with sound). It was filmed from the real website.
 
 ## How this site is protected
 

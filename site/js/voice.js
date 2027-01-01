@@ -28,7 +28,7 @@ export function makeVoice(audio) {
     // A scene speaks once, the first time you reach it.
     async scene(name) { const l = SCENES[name]; if (!l || !v.on || told.has(name)) return; const me = ++quietAt; l.forEach(file); await wait(420); if (me !== quietAt || !v.on) return; told.add(name); v.play(l); },
     fetch: (n) => pack(n).catch(() => 0),
-    leave() { quietAt++; if (v.busy) v.stop(); }, ahead(name) { if (v.on) SCENES[name]?.forEach(file); }, file,
+    caption(who, text) { caption(who, text); }, leave() { quietAt++; if (v.busy) v.stop(); }, ahead(name) { if (v.on) SCENES[name]?.forEach(file); }, file,
   };
   // One sentence at a time, each for as long as its share of the line
   let turn = 0; function captions(who, text, len) { const parts = text.match(/[^.!?]+[.!?]+["”’)]*\s*/g) || [text], join = []; for (const p of parts) { if (join.length && (join.at(-1) + p).length < 46) join[join.length - 1] += p; else join.push(p); } const all = join.reduce((a, p) => a + p.length + 6, 0), me = ++turn; let at = 0; for (const p of join) { setTimeout(() => { if (me === turn) caption(who, p.trim()); }, at); at += (p.length + 6) / all * len * 1000; } }

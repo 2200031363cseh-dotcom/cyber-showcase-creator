@@ -31,6 +31,7 @@ function look() { if (document.hidden) { still = 0; return; } if (v.currentTime 
 v.addEventListener('error', async () => { if (!cine.on || near()) return; if (tried) return cine.stop(); tried = true; try { const r = await fetch(v.getAttribute('src')); if (!r.ok) throw 0; const b = await r.blob(); if (!cine.on) return; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); still = 0; start(); } catch { cine.stop(); } });
 v.addEventListener('ended', () => cine.stop());
 loud.addEventListener('click', () => { v.muted = !v.muted; cine.sound = !v.muted; v.volume = .9; label(); if (cine.sound) cine.unlock?.(); });
-document.getElementById('movie-skip').addEventListener('click', () => cine.stop(true));
+// Skipping the film goes to the glass. Scrolling away from it goes to the page.
+document.getElementById('movie-skip').addEventListener('click', () => cine.stop());
 box.addEventListener('touchmove', () => cine.stop(true), { passive: true }); addEventListener('keydown', (e) => { if (cine.on && e.key === 'Escape') cine.stop(true); });
 if (wanted) cine.play();

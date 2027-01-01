@@ -8,6 +8,8 @@ import { makeSurfaces } from './surface.js';
 import { film as makeFilm } from './film.js';
 import { alive } from './robot.js';
 import { TOUR, PICK, OPEN, TALK, MOOD } from './shots.js';
+import { BREAK, JAW } from './breakdata.js';
+import { grab as bring } from './far.js';
 import { makeVoice } from './voice.js';
 import { makeChat } from './chat.js';
 import { LINES } from './lines.js';
@@ -244,18 +246,32 @@ menu.addEventListener('click', () => menu.setAttribute('aria-expanded', links.cl
 function setNight(v) { lightsOn(); night = v; root.classList.toggle('night', v); if (audio()) { blip(v ? 420 : 640, 0, .05, .12, 'square'); blip(v ? 300 : 900, .05, .04, .07, 'triangle'); } }
 
 // ------------------------------------------------------------ the opening: it breaks your screen from the inside
-const P = new THREE.Vector3(), intro = { on: !!renderer && !calm.matches && (!location.hash || location.hash === '#debug') && scrollY < 40, t: 0, marks: 0 }, again = $('#again'), IN = 4.9;
-const KEYS = [[0, 'far'], [.75, 'far'], [1.35, 'coil'], [1.62, 'hit'], [1.95, 'coil'], [2.25, 'hit'], [2.75, 'roar'], [3.65, 'roar'], [IN, null]];
+// A voice behind the glass, three blows, a silence, and it is through. Sound, captions, jaw and picture all follow the clock in breakdata.js.
+const P = new THREE.Vector3(), intro = { on: !!renderer && !calm.matches && (!location.hash || location.hash === '#debug') && scrollY < 40, t: 0, marks: 0, line: null }, again = $('#again'), IN = BREAK.end, [H1, H2, H3, H4, H5] = BREAK.hits.map((h) => h[0]), BU = BREAK.burst;
+const KEYS = [[0, 'far'], [1.3, 'far'], [2.15, 'face'], [H1 - .50, 'face'], [H1 - .17, 'coilL'], [H1, 'slap'], [H1 + .40, 'slap'], [H1 + .85, 'glare'], [H2 - .34, 'glare'], [H2 - .15, 'coilR'], [H2, 'hitR'], [H2 + .28, 'hitR'], [H3 - .18, 'coilL'], [H3, 'hitL'], [H3 + .26, 'hitL'], [H4 - .18, 'coilR'], [H4, 'hitR'], [H4 + .34, 'hitR'], [H4 + .95, 'push'], [H5 - .36, 'push'], [H5 - .15, 'coilB'], [H5, 'hitB'], [H5 + .42, 'hitB'], [H5 + 1.15, 'still'], [BU - .36, 'still'], [BU - .13, 'coilB'], [BU, 'hitB'], [BU + .50, 'through'], [BU + 1.30, 'roar'], [BU + 1.85, 'roar'], [BU + 2.12, 'lunge'], [BU + 2.70, 'lunge'], [IN, null]];
 if (intro.on) root.classList.add('opening');
-cine.unlock = () => { audio(); voice.unlock(); }; cine.done = (cut) => { stir = performance.now(); if (cine.heard) { cine.unlock(); if (ac) voice.set(true); } if (cut) lightsOn(); else intro.since = 0; };
-function lightsOn() { if (cine.on) return cine.stop(true); if (!intro.on) return; intro.on = false; root.classList.remove('opening'); kept('seen', 1); if (film) { film.glass.u.uCrack.value = 0; film.glass.u.uFly.value = 9; } }
+cine.unlock = () => { audio(); voice.unlock(); tape.load(); }; cine.done = (cut) => { stir = performance.now(); if (cine.heard) { cine.unlock(); if (ac) voice.set(true); } if (cut) lightsOn(); else intro.since = 0; };
+// The recording of the break. It can join late, be switched off and on, and it is the clock while it runs.
+const tape = { buf: null, src: null, want: null, at: 0,
+  load() { if (ac) tape.want ||= bring('voice/break.mp3').then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => ac.decodeAudioData(b)).then((b) => { tape.buf = b; }).catch(() => { tape.want = null; }); },
+  play(t) { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = tape.buf; g.gain.value = .68; n.connect(g).connect(ac.destination); n.start(0, t); tape.at = ac.currentTime - t; tape.src = { n, g }; n.onended = () => { if (tape.src?.n === n) tape.src = null; }; },
+  stop(fade = .12) { const s = tape.src; tape.src = null; if (s) { s.g.gain.setTargetAtTime(0, ac.currentTime, fade); s.n.stop(ac.currentTime + fade * 6); } },
+};
+const breakRow = $('#break-row'), breakSound = $('#break-sound'); $('#break-skip').addEventListener('click', () => lightsOn()); breakSound.addEventListener('click', () => { audio(); voice.set(!voice.on); tape.load(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && intro.on && !cine.on && intro.t > 0) lightsOn(); });
+function lightsOn() { if (cine.on) return cine.stop(true); if (!intro.on) return; if (intro.t < IN) tape.stop(); intro.on = false; intro.line = null; voice.caption(); root.classList.remove('opening'); kept('seen', 1); film?.glass.reset(); }
+function strike(hand) { if (hand === 'B') { film.hold('L', 11, 0, 0, P); const q = P.clone(); film.hold('R', 11, 0, 0, P); P.lerp(q, .5); } else film.hold(hand, 11, 0, 0, P); P.project(camera); P.applyMatrix4(camera.projectionMatrixInverse).multiplyScalar(-10 / P.z / film.glass.m.scale.x); const w = .62 * (W / H) / (1.15 * Math.max(1, W / H * .62)); return [clamp(P.x, -w, w), clamp(P.y, -.55, .55)]; }
 function playIntro(dt) {
-  intro.since ||= performance.now(); intro.t += dt; const t = intro.t, mark = (n, at, fn) => { if (intro.marks < n && t >= at) { intro.marks = n; fn(); } }, u = film.glass.u;
-  mark(1, 1.60, () => { voice.ahead('hero'); if (voice.on) voice.file('q_letout'); film.hold('L', 11, 0, 0, P).project(camera); P.applyMatrix4(camera.projectionMatrixInverse).multiplyScalar(-10 / P.z / film.glass.m.scale.x); u.uAt.value.set(P.x, P.y); u.uCrack.value = .42; film.hit(1.1); blip(52, 0, .5, .4); blip(2600, 0, .2, .05); }); mark(2, 2.24, () => { u.uCrack.value = 3; film.hit(1.8); blip(46, 0, .7, .45); }); mark(3, 2.38, () => { u.uFly.value = .001; film.hit(2.4); shatter(); if (voice.on) voice.play('q_letout'); else roar(1.1); nameEl.classList.remove('smash'); void nameEl.offsetWidth; nameEl.classList.add('smash'); });
-  if (intro.marks >= 3) u.uFly.value += dt * .78; if (t > IN + .7 || performance.now() - intro.since > 11000) lightsOn();
-  let k = 0; while (k < KEYS.length - 2 && t > KEYS[k + 1][0]) k++; const [t0, a] = KEYS[k], [t1, b] = KEYS[k + 1], get = (n) => { const s = n ? OPEN[n] : TOUR.hero; return tall ? s.tall : s; }, e = clamp((t - t0) / (t1 - t0)), punch = b === 'hit'; return { a: get(a), b: get(b), e: punch ? e ** 3 : b === 'roar' ? 1 - (1 - e) ** 3 : soft(e), stiff: t < 2.4 ? 3.6 : t < IN - .6 ? 1.9 : 1 };
+  intro.since ||= performance.now(); tape.load(); if (voice.on && ac && tape.buf && !tape.src && intro.t < IN) tape.play(intro.t); else if (!voice.on && tape.src) tape.stop(.03);
+  const q = tape.src && ac.state === 'running' ? ac.currentTime - tape.at : -1; intro.t = q > intro.t ? q : q > intro.t - .2 ? intro.t : intro.t + dt; const t = intro.t, G = film.glass; if (breakSound.dataset.on !== String(voice.on)) { breakSound.dataset.on = voice.on; breakSound.textContent = voice.on ? 'Sound off' : 'Sound on'; }
+  for (; intro.marks < BREAK.hits.length && t >= BREAK.hits[intro.marks][0]; intro.marks++) { const [at, hand, size] = BREAK.hits[intro.marks], [x, y] = strike(hand); if (hand === 'B') { G.blow(at, x, y, .62); G.web(at, x, y); } else G.blow(at, x, y, size); film.hit(1 + size); film.jolt(1 + size); if (intro.marks === 3) voice.ahead('hero'); }
+  if (intro.marks === 5 && t >= BU) { intro.marks = 6; G.burst(BU); film.hit(3); film.jolt(2.4); } if (intro.marks === 6 && t >= BU + 1.95) { intro.marks = 7; film.hit(1.6); nameEl.classList.remove('smash'); void nameEl.offsetWidth; nameEl.classList.add('smash'); }
+  if (t > H4 + .9 && t < H5 - .3) film.hit(.30 + .12 * Math.sin(t * 9)); G.update(t, (renderer?.domElement.height || H) / 1080 * 3);
+  const say = BREAK.say.find((s) => t >= s[0] && t < s[1]) || null; breakRow.classList.toggle('gone', t > BU + 1.9); if (say !== intro.line) { intro.line = say; if (say) voice.caption(say[3] ? 'R' : 'H', say[2]); else voice.caption(); }
+  if (t > IN || performance.now() - intro.since > (IN + 9) * 1000) lightsOn();
+  let k = 0; while (k < KEYS.length - 2 && t > KEYS[k + 1][0]) k++; const [t0, a] = KEYS[k], [t1, b] = KEYS[k + 1], get = (n) => { const s = n ? OPEN[n] : TOUR.hero; return tall ? s.tall : s; }, e = clamp((t - t0) / (t1 - t0)), hard = /^hit|slap/.test(b || ''); return { a: get(a), b: get(b), e: hard ? e ** 3 : /roar|lunge/.test(b || '') ? 1 - (1 - e) ** 3 : soft(e), stiff: t < BU ? (k > 3 ? 3.6 : 1.6) : t < IN - .8 ? 2.2 : 1 };
 }
-again.addEventListener('click', () => { audio(); voice.stop(); voice.told.delete('hero'); toBeat(0); cine.play(); Object.assign(intro, { on: true, t: 0, marks: 0, since: 0 }); film.glass.u.uFly.value = 0; film.glass.u.uCrack.value = 0; root.classList.add('opening'); });
+again.addEventListener('click', () => { audio(); voice.stop(); voice.told.delete('hero'); toBeat(0); tape.stop(); film.glass.reset(); Object.assign(intro, { on: true, t: 0, marks: 0, since: 0, line: null }); root.classList.add('opening'); cine.play(); });
 
 // ------------------------------------------------------------ frame
 const clock = { last: performance.now(), seen: performance.now(), t: 0 }, aimAt = new THREE.Vector3(), countEl = $('.count'), countB = $('.count b'); let beat = 0, lastY = scrollY, vel = 0, pickK = 0;
@@ -269,14 +285,14 @@ function advance(raw, dt, draw) {
   glideStep(raw); const y = scrollY, moved = y - lastY; if (Math.abs(moved) > .5) now.dir = Math.sign(moved); vel = damp(vel, clamp(moved / Math.max(raw, .008) / 1400, -2.5, 2.5), 9, dt); lastY = y; now.y = y; Object.assign(now, place(y));
   ptr.nx = damp(ptr.nx, ptr.px / W * 2 - 1, 6, dt); ptr.ny = damp(ptr.ny, ptr.py / H * 2 - 1, 6, dt); ptr.x = ptr.px / W * 2 - 1; ptr.y = 1 - ptr.py / H * 2;
   const still = calm.matches, open = intro.on ? playIntro(Math.min(raw, .1)) : null, i = now.i, e = still ? (now.e > .5 ? 1 : 0) : soft(now.e);
-  showText(open ? (intro.t > 3.3 ? 0 : -1) : now.e < .16 ? i : now.e > .80 ? i + 1 : -1); const at = open || chat.open ? -2 : now.text; if (at !== saidAt) { if (at >= 0 && saidAt !== at) { voice.scene(beats[at].name); if (at < LAST) voice.ahead(beats[at + 1].name); } else if (at === -1 && !chat.open) voice.leave(); saidAt = at; } again.classList.toggle('off', !!open || now.text !== 0 || chat.open); again.hidden = false;
+  showText(open ? (intro.t > BU + 2 ? 0 : -1) : now.e < .16 ? i : now.e > .80 ? i + 1 : -1); const at = open || chat.open ? -2 : now.text; if (at !== saidAt) { if (at >= 0 && saidAt !== at) { voice.scene(beats[at].name); if (at < LAST) voice.ahead(beats[at + 1].name); } else if (at === -1 && !chat.open) voice.leave(); saidAt = at; } again.classList.toggle('off', !!open || now.text !== 0 || chat.open); again.hidden = false;
   bigs.forEach((c, k) => c.classList.toggle('on', k === now.text));
   // ---- which two scenes, and how far between them
   let a = shotOf(i), b = i < LAST ? shotOf(i + 1) : a, k = e, stiff = 1; if (open) { a = open.a; b = open.b; k = open.e; stiff = open.stiff; }
   const close = game.on ? 1 : 0; zoom = still ? close : damp(zoom, close, 4, dt); if (Math.abs(zoom - close) < .003) zoom = close; playGame(dt); if (zoom > 0 && !open) { a = k > .5 ? b : a; b = tall ? PICK.tall : PICK; k = soft(zoom); }
   talkK = still ? +chat.open : damp(talkK, chat.open ? 1 : 0, chat.open ? 3.4 : 5, dt); if (talkK < .002) talkK = 0; if (talkK > 0 && !open) { const T = tall ? TALK.tall : TALK, m = MOOD[chat.thinking ? 'think' : chat.mood] || MOOD.cold; for (const n in face) face[n] = still ? m[n] : damp(face[n], m[n], 5, dt); a = k > .5 ? b : a; k = soft(talkK); b = { ...T, brow: face.brow, up: face.up, open: face.open, fire: face.fire, glow: face.glow, lean: face.lean, cm: T.cm * face.zoom, head: [0, 0, face.tilt] }; }
   const lead = k > .5 ? b : a, aimN = lead.aim === 'pick' ? PICKS[picked] : lead.aim, aim = aimN && things[aimN]?.pos ? aimAt.copy(things[aimN].pos) : null;
-  film.update({ a, b, e: k, via: open || zoom > 0 || talkK > 0 ? null : b.via, voice: still ? 0 : voice.level(dt), loud: voice.mood === 'rage' || voice.mood === 'angry', dt, t: clock.t, still, ptr, W, H, aim, aimed: lead.aimed, stiff, drift: y / H * 14, sway: sway = open || still ? 0 : damp(sway, now.q || 0, 9, dt) });
+  film.update({ a, b, e: k, via: open || zoom > 0 || talkK > 0 ? null : b.via, voice: still ? 0 : open ? +(JAW[intro.t * 30 | 0] || 0) / 9 : voice.level(dt), loud: open ? intro.t > H2 - .1 : voice.mood === 'rage' || voice.mood === 'angry', dt, t: clock.t, still, ptr, W, H, aim, aimed: lead.aimed, stiff, drift: y / H * 14, sway: sway = open || still ? 0 : damp(sway, now.q || 0, 9, dt) });
   // ---- the index deals through the projects until someone points at one
   if (beats[i].name === 'index' && now.e < .1) { auto += dt; if (auto > 2.1 && !still) { auto = 0; choosePick((picked + 1) % 8); } } if (beats[i].name === 'eyes' && now.e < .1) { bugAuto += dt; if (bugAuto > 4.2 && !still) { bugAuto = 0; chooseBug((bug + 1) % 3); } }
   // ---- things
@@ -309,10 +325,10 @@ else {
   root.classList.add('film'); resize(); beats[place(scrollY).i].el.classList.add('on'); now.text = place(scrollY).i; load.textContent = 'Waking the robot';
   const slow = setTimeout(() => { if (!booted) load.textContent = 'Still loading the 3D. You can scroll already.'; }, 9000);
   Promise.all([makeFilm({ scene, camera, calls: { servo, clang } }), document.fonts?.ready]).then(async ([f]) => {
-    film = f; fit(); film.glass.u.uFly.value = intro.on ? 0 : 9; film.glass.m.visible = true; film.bars.g.visible = true; await warm(scene); clearTimeout(slow); if (location.hash.length > 1 && location.hash !== '#debug') { const el = document.getElementById(location.hash.slice(1)); if (el) { const b = beats.find((q) => q.sec === el); if (b) scrollTo({ top: middle(b), behavior: 'instant' }); } }
+    film = f; fit(); film.glass.warm(); film.glass.m.visible = true; film.bars.g.visible = true; await warm(scene); film.glass.reset(); clearTimeout(slow); if (location.hash.length > 1 && location.hash !== '#debug') { const el = document.getElementById(location.hash.slice(1)); if (el) { const b = beats.find((q) => q.sec === el); if (b) scrollTo({ top: middle(b), behavior: 'instant' }); } }
     booted = true; now.text = -2; root.classList.add('gl'); load.textContent = ''; clock.last = performance.now();
     const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 120))); await new Promise((ok) => setTimeout(ok, intro.on ? 5200 : 900)); for (const s of order) { await idle(); await wake(s); if (s === lockStage) turnBtn.disabled = $('#pick').disabled = false; }
   }).catch((e) => { console.error(e); renderer = null; flat(); });
   requestAnimationFrame(frame);
 }
-if (location.hash === '#debug') window.__site = { voice, chat, THREE, scene, camera, renderer, things, order, beats, now, TOUR, OPEN, intro, game, glide, startGame, setPin, setNight, lightsOn, toBeat, choosePick, chooseBug, turned, judge: more.judge, Q, govern, alive, get film() { return film; }, get booted() { return booted; }, advance, wake, async at(n, sec = 1.5) { lightsOn(); const b = typeof n === 'number' ? beats[n] : beats.find((q) => q.name === n); glide.on = false; scrollTo({ top: middle(b), behavior: 'instant' }); Object.assign(now, place(scrollY)); for (const k of Object.keys(shotOf(b.i).things)) { const t = things[k === 'pick' ? PICKS[picked] : k]; if (t?.state === 'wait') await wake(t); } this.skip(sec); }, skip(sec) { for (let i = 0; i < sec * 30; i++) advance(1 / 30, 1 / 30, false); advance(1 / 60, 1 / 60, true); } };
+if (location.hash === '#debug') window.__site = { voice, chat, tape, THREE, scene, camera, renderer, things, order, beats, now, TOUR, OPEN, intro, game, glide, startGame, setPin, setNight, lightsOn, toBeat, choosePick, chooseBug, turned, judge: more.judge, Q, govern, alive, get film() { return film; }, get booted() { return booted; }, advance, wake, async at(n, sec = 1.5) { lightsOn(); const b = typeof n === 'number' ? beats[n] : beats.find((q) => q.name === n); glide.on = false; scrollTo({ top: middle(b), behavior: 'instant' }); Object.assign(now, place(scrollY)); for (const k of Object.keys(shotOf(b.i).things)) { const t = things[k === 'pick' ? PICKS[picked] : k]; if (t?.state === 'wait') await wake(t); } this.skip(sec); }, skip(sec) { for (let i = 0; i < sec * 30; i++) advance(1 / 30, 1 / 30, false); advance(1 / 60, 1 / 60, true); } };

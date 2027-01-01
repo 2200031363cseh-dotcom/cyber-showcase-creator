@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { robot, alive } from './robot.js';
 import { Q } from './studio.js';
+import { makeGlass } from './glass.js';
 import { grain } from './surface.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), mix = (a, b, k) => a + (b - a) * k;
@@ -21,22 +22,8 @@ function blend(a, b, e, out, v, keys = a) { for (const k in keys) { const x = a[
 // ------------------------------------------------------------------ glass: the screen itself, which cracks and then flies apart
 const ADD = { transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };      // light only: adds to what is behind the canvas as well
 const FILM = 'vec3 film( float d ) { return .5 + .5 * cos( 30.16 * d / vec3( 640., 540., 455. ) ); }';
-function pane() {
-  const cells = [], spokes = 19, rings = [0, .10, .22, .40, .66, 1.05, 1.6, 2.3], ang = Array.from({ length: spokes }, (_, i) => (i + (rnd() - .5) * .62) / spokes * 6.2832), pt = rings.map((r, j) => ang.map((a, i) => { const q = r * (1 + (rnd() - .5) * .34), b = a + (j ? (rnd() - .5) * .10 : 0); return [Math.cos(b) * q, Math.sin(b) * q]; }));
-  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < spokes; i++) { const n = (i + 1) % spokes, a = pt[j][i], b = pt[j + 1][i], c = pt[j + 1][n], d = pt[j][n]; if (!j) cells.push([a, b, c]); else if (rnd() < .5) cells.push([a, b, c], [a, c, d]); else cells.push([a, b, d], [b, c, d]); }
-  const p = [], ce = [], ed = [], sd = [];
-  for (const t of cells) { const cx = (t[0][0] + t[1][0] + t[2][0]) / 3, cy = (t[0][1] + t[1][1] + t[2][1]) / 3, s = [rnd(), rnd(), rnd(), rnd()]; const h = (i) => { const a = t[i], b = t[(i + 1) % 3], c = t[(i + 2) % 3], l = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1; return Math.abs((c[0] - b[0]) * (a[1] - b[1]) - (c[1] - b[1]) * (a[0] - b[0])) / l; }; const H = [h(0), h(1), h(2)]; for (let i = 0; i < 3; i++) { p.push(t[i][0], t[i][1], 0); ce.push(cx, cy); ed.push(i === 0 ? H[0] : 0, i === 1 ? H[1] : 0, i === 2 ? H[2] : 0); sd.push(...s); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('ce', new THREE.Float32BufferAttribute(ce, 2)); g.setAttribute('ed', new THREE.Float32BufferAttribute(ed, 3)); g.setAttribute('sd', new THREE.Float32BufferAttribute(sd, 4));
-  const u = { uCrack: { value: 0 }, uFly: { value: 0 }, uAt: { value: new THREE.Vector2() }, uLight: { value: 1 } };
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...ADD, side: THREE.DoubleSide, uniforms: u,
-    vertexShader: `attribute vec2 ce; attribute vec3 ed; attribute vec4 sd; uniform float uFly, uCrack; uniform vec2 uAt; varying vec3 vE, vN, vP; varying float vR, vA, vS; mat3 turn( vec3 a, float t ) { float c = cos( t ), s = sin( t ), k = 1. - c; return mat3( a.x*a.x*k+c, a.x*a.y*k+a.z*s, a.x*a.z*k-a.y*s, a.x*a.y*k-a.z*s, a.y*a.y*k+c, a.y*a.z*k+a.x*s, a.x*a.z*k+a.y*s, a.y*a.z*k-a.x*s, a.z*a.z*k+c ); }
-      void main() { vS = fract( sd.x * 7. + sd.y * 3. ); vR = length( ce ); float t = max( 0., uFly - vR * .11 ); vec3 ax = normalize( sd.xyz - .5 ); mat3 R = turn( ax, t * ( 2. + sd.w * 5. ) ); vec3 c = vec3( ce, 0. ), q = R * ( position - c ) * ( 1. - .12 * step( .001, t ) );
-        c += vec3( normalize( ce + 1e-4 ) * ( .5 + sd.x * 1.1 ) * t, ( .35 + sd.y * 2.0 * exp( - vR * .7 ) ) * t ); c.y -= .55 * t * t; vE = ed; vN = R * vec3( 0., 0., 1. ); vA = 1. - smoothstep( .9, 2.1, t ); vec4 mv = modelViewMatrix * vec4( c + q + vec3( uAt, 0. ), 1. ); vP = mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform float uCrack, uFly, uLight; varying vec3 vE, vN, vP; varying float vR, vA, vS; ${FILM}
-      void main() { float e = min( vE.x, min( vE.y, vE.z ) ), w = fwidth( e ), line = smoothstep( w * 1.15, 0., e ) * ( .25 + .95 * vS ) + .10 * smoothstep( .012 + .02 * vS, 0., e ); float on = smoothstep( uCrack * ( .55 + .75 * vS ), uCrack * ( .55 + .75 * vS ) - .05, vR ); vec3 n = normalize( vN ), r = reflect( normalize( vP ), n ); float g = pow( max( 0., r.y * .7 + .3 * r.x ), 5. ) * .5 + pow( max( 0., - r.x ), 12. ) * .9; vec3 oil = film( 52. + 26. * abs( n.z ) + vR * 9. );
-        vec3 c = vec3( .82, .88, 1. ) * line * ( .55 + .45 * g ) + oil * g * step( .001, uFly ) * .55 + oil * mix( .006 + .030 * vS * vS, .035, step( .001, uFly ) ); gl_FragColor = vec4( c * on * vA * uLight, 0. );\n#include <colorspace_fragment>\n gl_FragColor.a = 0.; }` }));
-  m.frustumCulled = false; m.renderOrder = 60; m.visible = false; return { m, u };
-}
+// (the glass lives in glass.js)
+seed = 33867936;
 
 // ------------------------------------------------------------------ loose parts adrift around it: splinters of the screen, lock pins, nuts
 function parts(M) {
@@ -68,7 +55,7 @@ const backLight = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)
 export async function film({ scene, camera, calls }) {
   const b = await robot(), root = new THREE.Group(), body = new THREE.Group(), props = new THREE.Group(); body.add(b.body, ...b.arms.map((a) => a.mesh)); for (const m of [b.body, ...b.arms.map((a) => a.mesh)]) m.traverse((o) => { o.castShadow = o.receiveShadow = false; });
   Object.assign(b.ray, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-  const glass = pane(), loose = parts(b.M), dial = lightDial(), bars = cage(b.M), back = backLight(), stars = b.eyes.map(({ e }) => { const h = halo(); h.position.z = 2; e.add(h); return h; }); root.add(body, props, loose.g, dial.m, bars.g, back); scene.add(root); camera.add(glass.m); scene.add(camera);
+  const glass = makeGlass({ size: Q.tier ? 1024 : 512, grains: Q.tier ? 520 : 240 }), loose = parts(b.M), dial = lightDial(), bars = cage(b.M), back = backLight(), stars = b.eyes.map(({ e }) => { const h = halo(); h.position.z = 2; e.add(h); return h; }); root.add(body, props, loose.g, dial.m, bars.g, back); scene.add(root); camera.add(glass.m); scene.add(camera);
   const S = blend(BASE, BASE, 0, {}), sp = { yaw: spring(260, 24), pitch: spring(260, 24), roll: spring(200, 20), lean: spring(120, 17), turn: spring(110, 17), tip: spring(110, 17), x: spring(120, 17), y: spring(120, 17), z: spring(120, 17) }, held = { yaw: 0, pitch: 0, t: 0 }, blink = { at: 2, t: 9 }, E = {}, look = V(0, 0, 60), tmp = V(), tm2 = V(), Qt = new THREE.Quaternion(), ray = new THREE.Raycaster(), speech = { t: 9, len: 0 }, punch = { t: 9 }, jolt = { t: 9, a: 0 };
   const hands = b.arms.map((a) => ({ arm: a, k: a.side, key: a.side > 0 ? 'L' : 'R', p: [spring(150, 21), spring(150, 21), spring(150, 21)], fd: V(0, -1, 0), pd: V(-a.side, 0, 0), out: V(a.side, -1, -1), c: [.3, .3, .3, .3, .3], sp: .3, w: V(), grip: new THREE.Matrix4() }));
   let fresh = true, ex = 0, ey = 0, focus = 0, shake = 0; const home = new Map(); for (const n in b.B) home.set(b.B[n], b.B[n].position.clone());
@@ -115,7 +102,7 @@ export async function film({ scene, camera, calls }) {
         const sh = V(k * 14.8, -1, 1).applyMatrix4(b.chest.matrixWorld).sub(body.position); if (q > 0) sh.x += k * q * 7; h.arm.pose({ s: sh, w: h.w, out: h.out, fd: h.fd, pd: h.pd, c: h.c, spread: h.sp, burst: q });
       }
       // ---- the rest of the set
-      bars.update(S.bars, dt, still, calls.clang); dial.m.visible = S.dial > .01; dial.u.uIn.value = S.dial; dial.u.uN.value = S.count; loose.update(still ? 0 : t, S.parts, o.drift || 0); glass.m.visible = glass.u.uCrack.value > 0 && glass.u.uFly.value < 2.6; fresh = false;
+      bars.update(S.bars, dt, still, calls.clang); dial.m.visible = S.dial > .01; dial.u.uIn.value = S.dial; dial.u.uN.value = S.count; loose.update(still ? 0 : t, S.parts, o.drift || 0); glass.m.visible = glass.live; fresh = false;
     },
     // Head and trunk at once, for a cut
     get dist() { return S.cm / S.box[2] / (2 * Math.tan(S.fov * Math.PI / 360)); },

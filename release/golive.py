@@ -1,7 +1,7 @@
 # Builds the public package of the site from site2.
 import re,hashlib,base64,shutil,os,sys
 from PIL import Image
-S='/home/claude/site2'; D='/home/claude/work/deploy-next/site'; R='/home/claude/cyber-showcase-creator/site'; U='https://veera-siva-abhishek.onrender.com/'; F=sys.argv[1] if len(sys.argv)>1 else 'https://2200031363cseh-dotcom.github.io/cyber-showcase-creator/v2/'; O='/'.join(F.split('/')[:3])
+S='/home/claude/site2'; D='/home/claude/work/deploy-next/site'; R='/home/claude/cyber-showcase-creator/site'; U='https://veera-siva-abhishek.onrender.com/'; F=sys.argv[1] if len(sys.argv)>1 else 'https://2200031363cseh-dotcom.github.io/cyber-showcase-creator/v3/'; O='/'.join(F.split('/')[:3])
 shutil.rmtree(D,ignore_errors=True); shutil.copytree(S,D,ignore=shutil.ignore_patterns('node_modules','.*')); shutil.copytree(R+'/resume',D+'/resume')
 m=open(D+'/index.html').read()
 def sub(a,b):
@@ -9,7 +9,7 @@ def sub(a,b):
 m,n=re.subn(r'<meta name="claude:search"[^>]*>\n','',m); assert n==1
 im=re.search(r'<script type="importmap">(.*?)</script>',m,re.S)[1]; h=base64.b64encode(hashlib.sha256(im.encode()).digest()).decode()
 sub('<meta charset="utf-8">\n',f'''<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-{h}'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: {O}; connect-src 'self' blob: {O}; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-{h}'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: {O}; connect-src 'self' blob: {O}; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="files" content="{F}">
 <link rel="preconnect" href="{O}">

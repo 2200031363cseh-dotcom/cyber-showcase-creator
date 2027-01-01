@@ -1,0 +1,4 @@
+import fs from 'fs'; import { wake, learn, utter } from '/home/claude/site2/js/tongue.js'; import { wav } from './try.mjs';
+const d = fs.readFileSync('/home/claude/site2/speech/core.data'); await wake(d.buffer.slice(d.byteOffset, d.byteOffset + d.length)); for (const l of ['hi', 'te']) learn(l, fs.readFileSync(`/home/claude/site2/speech/words/${l}_dict`));
+const src = fs.readFileSync('/home/claude/site2/js/mouth.js', 'utf8'), SAY = eval('(' + src.match(/const SAY = (\[\[[^]*?\]\]);/)[1] + ')'); const clean = eval(src.match(/const clean = (\(t\) => \{[^]*?\n?\});\n/)?.[1] || src.match(/const clean = (.*);/)[1]);
+const jobs = JSON.parse(fs.readFileSync('moods.json')); for (const j of jobs) { const t = performance.now(), r = utter(j.lang === 'en' ? clean(j.text) : j.text, j.mood, j.lang); j.ms = Math.round(performance.now() - t); j.sec = +(r.x.length / r.sr).toFixed(2); wav(j.out, r.x, r.sr); } fs.writeFileSync('moods.out.json', JSON.stringify(jobs));

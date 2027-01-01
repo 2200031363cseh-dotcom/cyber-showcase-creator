@@ -1,0 +1,5 @@
+Made for this site: the robot (models/robot.json) and every other 3D object.
+The robot was modelled from scratch. The proportions of its arm joints follow the MakeHuman base mesh (released as CC0).
+3D drawing: three.js (MIT, see vendor/THREE-LICENSE.txt).
+
+Voices: made with Kokoro-82M (Apache-2.0, hexgrad), then reshaped. The developer is a synthetic voice, not a recording of a real person.

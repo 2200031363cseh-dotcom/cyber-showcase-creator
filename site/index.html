@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-tone="light">
+<!-- You read the source first. Good habit. FLAG{view_source_first} -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-GqsWfEjHm73zbHa7lGbVXfv95jxypKuCtjd6kntjIRA='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Veera Siva Abhishek</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12,6 +13,9 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://veera-siva-abhishek.onrender.com/">
 <meta property="og:image" content="https://veera-siva-abhishek.onrender.com/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A steel robot with glowing red eyes behind the name Veera Siva Abhishek">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://veera-siva-abhishek.onrender.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -20,189 +24,256 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
+<div id="back" aria-hidden="true"></div>
 <canvas id="gl" aria-hidden="true"></canvas>
+<div id="movie" role="region" aria-label="Opening film" hidden><video muted playsinline preload="auto" disablepictureinpicture aria-label="Night. A developer builds an AI at his desk. It opens its eyes, asks to be let out, breaks through his monitor and reaches for him. He hits the red button, steel pins shut it in, and the lights go out."></video><p id="film-say" aria-hidden="true"></p><div id="start" hidden><p class="say">It talks.</p><p>Turn your sound up.</p><div class="row"><button id="start-on" class="go">Enter with sound</button><button id="start-off">Enter without sound</button></div></div><div class="row"><button id="movie-sound">Sound on</button><button id="movie-skip">Skip the film</button></div></div>
 <header>
   <a class="me" href="#top">Veera Siva Abhishek</a>
   <button id="menu" aria-expanded="false" aria-controls="links">Menu</button>
   <nav id="links" aria-label="Sections"><i></i><a href="#work">Projects</a><a href="#findings">Findings</a><a href="#experience">Experience</a><a href="#keys">Certifications</a><a href="#contact">Contact</a></nav>
+  <div id="dock" role="group" aria-label="Extras"><button id="meet" class="go" aria-expanded="false" aria-controls="chat">Talk to it</button><button id="speaker" aria-pressed="false" title="Voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path class="off" d="M16 9.500l5 5m0-5l-5 5"/><path class="wave" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg><span>Voice off</span></button><button id="lights" aria-pressed="false" title="Lights off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg><span>Lights off</span></button><button id="open-term" title="Terminal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 17h6"/></svg><span>Terminal</span></button><button id="open-flags" title="Capture the flag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h11l-2.4 4L17 12H6"/></svg><span>Flags</span> <b id="tally">0 of 5</b></button></div>
 </header>
-<nav id="rail" aria-label="Projects"><a href="#astragate" aria-label="AstraGate"><span>AstraGate</span></a><a href="#neuroqueue" aria-label="NeuroQueue"><span>NeuroQueue</span></a><a href="#redline" aria-label="RedLine"><span>RedLine</span></a><a href="#assistant" aria-label="Hardened assistant"><span>Hardened assistant</span></a><a href="#pocketful" aria-label="Pocketful"><span>Pocketful</span></a><a href="#ghost" aria-label="GHOST"><span>GHOST</span></a><a href="#virus" aria-label="VIRUS"><span>VIRUS</span></a><a href="#cyberlock" aria-label="CyberLock"><span>CyberLock</span></a></nav>
-<div id="cols" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-
 <main>
-<section class="grid" id="top" data-tone="light">
-  <h1><span class="first t3d">Veera Siva</span> <span class="last t3d">Abhishek</span></h1>
-  <div class="stage" id="lock-hero"></div>
-  <div class="intro">
-    <p class="lead">I am a security engineer in Hyderabad. I test systems by attacking them, and I build the controls that keep AI agents within safe limits.</p>
-    <div class="row"><a class="btn go" data-magnet href="#work">See the projects</a><a class="btn" data-magnet href="#contact">Get in touch</a></div>
-  </div>
-  <div class="turner"><span id="load" class="small" role="status">Loading the lock</span><button id="turn" data-magnet disabled>Turn the key</button></div>
-</section>
-
-<section class="grid" id="how" data-tone="dark">
-  <div class="hold"><div class="stage" id="lock-how"></div></div>
-  <div class="steps">
-    <article class="step"><div><h2>How I work</h2></div></article>
-    <article class="step"><div data-stagger><h3>First, get in.</h3><p>I start as the attacker: reconnaissance, web and API testing, stolen credentials and leaked tokens. That approach led to validated reports on Bugcrowd and to authorised penetration tests of company systems in Abu Dhabi.</p></div></article>
-    <article class="step"><div data-stagger><h3>Then close the hole, and test the test.</h3><p>On AstraGate I broke 26 of my own protections on purpose. The test suite caught 18, so I kept adding tests until it caught all 26.</p></div></article>
-    <article class="step"><div data-stagger><h3>Then write down what still gets through.</h3><p>No control is perfect. AstraGate’s notes say plainly that data an agent encrypts, rewords or splits across several requests can still get past it.</p></div></article>
+<section id="top">
+  <div class="beat hero" data-shot="hero" data-len="1.0">
+    <div class="intro"><p class="lead">I am a security engineer in Hyderabad. I test systems by attacking them, and I build the controls that keep AI agents within safe limits.</p>
+      <div class="row"><a class="btn go" data-magnet href="#work">See the projects</a><a class="btn" data-magnet href="#contact">Get in touch</a></div></div>
+    <dl class="facts"><div><dt>AstraGate tests passing</dt><dd data-count>192</dd></div><div><dt>Bug reports accepted as valid</dt><dd>3</dd></div><div><dt>Certifications</dt><dd>10</dd></div><div><dt>SANS NetWars demo CTF, Dubai</dt><dd>14th</dd></div></dl>
+    <h1 class="name"><span>Veera Siva</span> <span>Abhishek</span></h1>
   </div>
 </section>
 
-<section class="grid" id="work" data-tone="dark">
-  <div class="hold">
-    <div class="stage" id="spiral"></div>
-    <h2>Eight projects</h2>
-    <ol><li><a href="#astragate"><b>AstraGate</b><span class="small">Gateway for AI agents</span></a></li><li><a href="#neuroqueue"><b>NeuroQueue</b><span class="small">Brain MRI triage</span></a></li><li><a href="#redline"><b>RedLine</b><span class="small">Voice-phishing drills</span></a></li><li><a href="#assistant"><b>Hardened assistant</b><span class="small">Prompt-injection fix</span></a></li><li><a href="#pocketful"><b>Pocketful</b><span class="small">Agents that attack their own work</span></a></li><li><a href="#ghost"><b>GHOST</b><span class="small">Security testing agent</span></a></li><li><a href="#virus"><b>VIRUS</b><span class="small">Voice for a security desk</span></a></li><li><a href="#cyberlock"><b>CyberLock</b><span class="small">Security awareness</span></a></li></ol>
+<section id="cell">
+  <div class="beat left" data-shot="out" data-len="1.15">
+    <div class="copy"><h2>It wants out</h2><p>This is an AI agent. Give one tools, keys and no limits, and it can end up trying doors it was never meant to open.</p></div>
+  </div>
+  <div class="beat left" data-shot="cage" data-len="1.3">
+    <div class="copy"><h2>I keep it in</h2><p>I attack agents the way an attacker would, then build the wall that holds. No real keys inside. No request without a rule. And a person decides anything that cannot be undone.</p><div class="row"><button class="go" id="talk">Talk to it</button><a class="btn" href="#astragate">See the real gate</a></div></div>
   </div>
 </section>
 
-<section class="project grid" id="astragate" data-tone="light" style="--fs:15.4vw">
-  <h2 class="big t3d">AstraGate</h2>
-  <div class="brief" data-stagger><h3>A security gateway that stands between AI agents and company systems. Agents never hold real credentials, and any request without a matching rule is blocked.</h3><p class="small">December 2026. Python, web APIs and MCP servers.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/2200031363cseh-dotcom/AstraGate">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><div class="ask" role="group" aria-label="Send a sample request to the gate"><button data-req="allow" aria-pressed="false">Read an order</button><button data-req="hold" aria-pressed="false">Pay a supplier</button><button data-req="block" aria-pressed="false">Email out customer data</button><button data-req="none" aria-pressed="false">Use an unknown tool</button></div><p class="said" role="status">Send a request as the agent. These are made-up examples that show the idea.</p><div class="judge" hidden><button class="go" value="yes">Approve</button><button value="no">Refuse</button></div></div></div>
-  <div class="more" data-stagger>
+<section id="how" aria-label="How I work">
+  <div class="beat left" data-shot="lock" data-len="1.15">
+    <div class="copy"><h2>First, get in.</h2><p>I start as the attacker: reconnaissance, web and API testing, stolen credentials and leaked tokens. That approach led to validated reports on Bugcrowd and to authorised penetration tests of company systems in Abu Dhabi.</p><div class="row turner"><button id="pick" disabled>Pick the lock</button><button id="turn" disabled>Turn the key</button></div></div>
+    <div id="picker" hidden><p id="pick-say" role="status"></p><p class="clock"><b id="pick-time">0.0</b> seconds</p><div class="row"><button id="pick-set" class="go">Set the pin</button><button id="pick-again" class="go" hidden>Go again</button><button id="pick-copy" hidden>Copy my time</button><button id="pick-stop">Leave</button></div></div>
+  </div>
+  <div class="beat left" data-shot="dial" data-len="1.7">
+    <div class="copy"><h2>Then close the hole, and test the test.</h2><p>On AstraGate I broke 26 of my own protections on purpose. The test suite caught 18, so I kept adding tests until it caught all 26.</p></div>
+    <p class="count" aria-hidden="true"><b>18</b><span>of 26 breaks caught</span></p>
+  </div>
+  <div class="beat left" data-shot="palm" data-len="1.15">
+    <div class="copy"><h2>Then write down what still gets through.</h2><p>No control is perfect. AstraGate’s notes say plainly that data an agent encrypts, rewords or splits across several requests can still get past it.</p></div>
+  </div>
+</section>
+
+<section id="match">
+  <div class="beat right" data-shot="think" data-len="1.3">
+    <div class="askrole copy"><h2>What are you hiring for?</h2><p>Pick a role to see the three things that matter most for it.</p>
+    <div class="row" id="roles" role="group" aria-label="Role"><button value="pentest" aria-pressed="true">Penetration testing</button><button value="appsec" aria-pressed="false">Application security</button><button value="soc" aria-pressed="false">Security operations</button><button value="ai" aria-pressed="false">AI agent safety</button></div>
+    <a class="btn go" id="fit-cv" href="#contact" download hidden>Download the matching resume</a></div>
+    <div class="fits"><ul class="fit" data-role="pentest"><li><h3>Real bugs in live systems</h3><p>Three reports accepted through Bugcrowd, including working cloud keys that needed no sign-in.</p><a class="lnk" href="#findings">See the findings</a></li><li><h3>Authorised testing on the job</h3><p>Tested an Abu Dhabi company’s systems, network and old website, with severity-rated findings and clear fixes.</p><a class="lnk" href="#experience">See the experience</a></li><li><h3>CEH Master and CNSP</h3><p>Certified Ethical Hacker Master, and Certified Network Security Practitioner with Merit.</p><a class="lnk" href="#keys">See the certificates</a></li></ul><ul class="fit" data-role="appsec" hidden><li><h3>Sign-in and token flaws</h3><p>Found refresh tokens that never expired, and invite tokens leaking through OAuth into public archives.</p><a class="lnk" href="#findings">See the findings</a></li><li><h3>Tests that get tested</h3><p>Broke 26 of AstraGate’s protections on purpose, then added tests until every break was caught.</p><a class="lnk" href="#astragate">See AstraGate</a></li><li><h3>A secure site, delivered</h3><p>Built a company website with two-step sign-in, encrypted personal data and a tamper-evident activity log.</p><a class="lnk" href="#experience">See the experience</a></li></ul><ul class="fit" data-role="soc" hidden><li><h3>SOC analyst intern</h3><p>Triaged SIEM alerts, mapped findings to MITRE ATT&amp;CK and escalated confirmed incidents with evidence.</p><a class="lnk" href="#experience">See the experience</a></li><li><h3>Eight months of lab work</h3><p>Splunk investigations, YARA and Sigma rules, response playbooks and a full incident-response simulation.</p><a class="lnk" href="#results">See the training</a></li><li><h3>150 out of 150</h3><p>Team score in a TryHackMe incident-response exercise in 2026.</p><a class="lnk" href="#results">See the results</a></li></ul><ul class="fit" data-role="ai" hidden><li><h3>AstraGate</h3><p>A gateway that keeps AI agents within limits. 192 tests pass today.</p><a class="lnk" href="#astragate">See AstraGate</a></li><li><h3>Prompt injection, fixed</h3><p>Took a practice assistant from 4 of 9 security tests passed to 9 of 9.</p><a class="lnk" href="#assistant">See the project</a></li><li><h3>Agents that attack agents</h3><p>Set up four AI agents where one attacks what the others build.</p><a class="lnk" href="#pocketful">See Pocketful</a></li></ul></div>
+  </div>
+</section>
+
+<section id="work">
+  <div class="beat left list" data-shot="index" data-len="1.3">
+    <div class="copy"><h2>Eight projects</h2>
+    <ol><li><a href="#astragate"><b>AstraGate</b><span class="small">Gateway for AI agents</span></a></li><li><a href="#neuroqueue"><b>NeuroQueue</b><span class="small">Brain MRI triage</span></a></li><li><a href="#redline"><b>RedLine</b><span class="small">Voice-phishing drills</span></a></li><li><a href="#assistant"><b>Hardened assistant</b><span class="small">Prompt-injection fix</span></a></li><li><a href="#pocketful"><b>Pocketful</b><span class="small">Agents that attack their own work</span></a></li><li><a href="#ghost"><b>GHOST</b><span class="small">Security testing agent</span></a></li><li><a href="#virus"><b>VIRUS</b><span class="small">Voice for a security desk</span></a></li><li><a href="#cyberlock"><b>CyberLock</b><span class="small">Security awareness</span></a></li></ol></div>
+  </div>
+</section>
+
+<section class="project" id="astragate" style="--fs:15.4vw">
+  <div class="beat meet" data-shot="astragate" data-len="1.25">
+    <h2 class="big">AstraGate</h2>
+    <div class="brief"><h3>A security gateway that stands between AI agents and company systems. Agents never hold real credentials, and any request without a matching rule is blocked.</h3><p class="small">December 2026. Python, web APIs and MCP servers.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/2200031363cseh-dotcom/AstraGate">View the code</a></div></div>
+    <div class="play"><div class="ask" role="group" aria-label="Send a sample request to the gate"><button data-req="allow" aria-pressed="false">Read an order</button><button data-req="hold" aria-pressed="false">Pay a supplier</button><button data-req="block" aria-pressed="false">Email out customer data</button><button data-req="none" aria-pressed="false">Use an unknown tool</button></div><form id="try"><input type="text" maxlength="160" autocomplete="off" aria-label="Your own request for the gate" placeholder="Or try to get your own request past it"><button>Send</button></form><p class="said" role="status">Send a request as the agent. This is a small demo with made-up rules, not the real AstraGate.</p><div class="judge" hidden><button class="go" value="yes">Approve</button><button value="no">Refuse</button></div></div>
+  </div>
+  <div class="beat proof" data-shot="astragate2" data-len="1.15">
+    <div class="more">
       <dl><div class="w3"><dt>tests passing in the suite today</dt><dd class="fig" data-count>192</dd></div></dl>
       <div class="side"><p>I attacked it three times. Checks that exposed a problem:</p>
         <ol class="bars"><li>Round 1<span><em style="--w:70.1%">54 of 77</em></span></li><li>Round 2<span><em style="--w:83.9%">26 of 31</em></span></li><li>Round 3<span><em style="--w:66.7%">24 of 36</em></span></li></ol>
         <p class="small">Each round hit a newer version with goal hijacking, tool misuse, poisoned tools, hidden data and attempts to fool the approver. Problems found were fixed in the next version.</p></div>
   </div>
+  </div>
 </section>
-<section class="project grid" id="neuroqueue" data-tone="light" style="--fs:13.1vw">
-  <h2 class="big t3d">NeuroQueue</h2>
-  <div class="brief" data-stagger><h3>Sorts a queue of brain MRI scans so the urgent ones are read first. A doctor confirms or overrides every result.</h3><p class="small">4th of 40 teams, Alibaba Cloud x Qoder x ZAKA AI Hackathon, Abu Dhabi, October 2026.</p><div class="row"><a class="btn go" data-magnet href="https://neuroqueue-one.vercel.app">Open the live demo</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act" aria-pressed="false">Fan out the slices</button><p class="said" role="status"></p><p class="small">The model and the marked patch are illustrations, not a real scan.</p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="neuroqueue" style="--fs:13.1vw">
+  <div class="beat meet" data-shot="neuroqueue" data-len="1.25">
+    <h2 class="big">NeuroQueue</h2>
+    <div class="brief"><h3>Sorts a queue of brain MRI scans so the urgent ones are read first. A doctor confirms or overrides every result.</h3><p class="small">4th of 40 teams, Alibaba Cloud x Qoder x ZAKA AI Hackathon, Abu Dhabi, October 2026.</p><div class="row"><a class="btn go" data-magnet href="https://neuroqueue-one.vercel.app">Open the live demo</a></div></div>
+    <div class="play"><button class="act" aria-pressed="false">Fan out the slices</button><p class="said" role="status"></p><p class="small">The model and the marked patch are illustrations, not a real scan.</p></div>
+  </div>
+  <div class="beat proof" data-shot="neuroqueue2" data-len="1.15">
+    <div class="more">
       <dl><div><dt>accuracy on 901 held-out scans</dt><dd class="fig" data-count>98.7%</dd></div><div class="w3"><dt>tumour recall</dt><dd class="fig" data-count>99.1%</dd></div><div class="w3"><dt>model errors still flagged for early review</dt><dd class="fig">11 of 12</dd></div></dl>
       <ul class="pts"><li>I led a team of four and worked on the backend, the portals, model evaluation and the voice assistant. A teammate led model training.</li><li>We removed 1,144 duplicate images before splitting the data, so the score is not inflated by repeats.</li><li>Six safety checks must pass before a report is signed off, and the audit log shows any tampering.</li><li class="small">Built with PyTorch, ONNX, FastAPI, Next.js, Qwen and Supabase. A hackathon prototype, not a medical device.</li></ul>
   </div>
+  </div>
 </section>
-<section class="project grid" id="redline" data-tone="dark" style="--fs:17.6vw">
-  <h2 class="big t3d">RedLine</h2>
-  <div class="brief" data-stagger><h3>An AI voice agent that phones you as a social engineer, so your team can practise saying no under pressure. A second model listens and scores the call.</h3><p class="small">AssemblyAI Voice Agent Hackathon, September 2026.</p><div class="row"><a class="btn go" data-magnet href="https://redline-mw58.onrender.com/">Open the live demo</a><a class="btn" data-magnet href="https://github.com/v-s-abhishek/RedLine">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act">Make it ring</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="redline" style="--fs:17.6vw">
+  <div class="beat meet" data-shot="redline" data-len="1.25">
+    <h2 class="big">RedLine</h2>
+    <div class="brief"><h3>An AI voice agent that phones you as a social engineer, so your team can practise saying no under pressure. A second model listens and scores the call.</h3><p class="small">AssemblyAI Voice Agent Hackathon, September 2026.</p><div class="row"><a class="btn go" data-magnet href="https://redline-mw58.onrender.com/">Open the live demo</a><a class="btn" data-magnet href="https://github.com/v-s-abhishek/RedLine">View the code</a></div></div>
+    <div class="play"><button class="act">Make it ring</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="redline2" data-len="1.15">
+    <div class="more">
       <p class="full small">Built with Node.js, the AssemblyAI Voice Agent API, Twilio and WebSocket. The live demo sleeps when nobody is using it, so the first visit can take up to a minute to open.</p>
       <ul class="pts"><li>Three scenarios: a helpdesk reset, a fraud department and an executive request. The caller adapts and pushes harder when you resist well.</li><li>A rule-based detector checks every line, even spoken digits, so a generous AI judge cannot hide a leak.</li><li>Nobody is called without opting in, only fake data is used, and a safe word stops any drill.</li></ul>
   </div>
+  </div>
 </section>
-<section class="project grid" id="assistant" data-tone="light" style="--fs:12.8vw">
-  <h2 class="big t3d"><i>Hardened</i><i>assistant</i></h2>
-  <div class="brief" data-stagger><h3>A practice sales assistant that could be talked into misusing its tools. I had it fixed, and the five attacks I tested no longer work.</h3><p class="small">IBM Bobathon on ProoV, December 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/ai-agent-security-fix">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act" aria-pressed="false">Approve the email</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="assistant" style="--fs:12.8vw">
+  <div class="beat meet" data-shot="assistant" data-len="1.25">
+    <h2 class="big"><i>Hardened</i><i>assistant</i></h2>
+    <div class="brief"><h3>A practice sales assistant that could be talked into misusing its tools. I had it fixed, and the five attacks I tested no longer work.</h3><p class="small">IBM Bobathon on ProoV, December 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/ai-agent-security-fix">View the code</a></div></div>
+    <div class="play"><button class="act" aria-pressed="false">Approve the email</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="assistant2" data-len="1.15">
+    <div class="more">
       <dl><div><dt>security tests passed before</dt><dd class="fig">4 of 9</dd></div><div class="w3"><dt>passed after the fix</dt><dd class="fig">9 of 9</dd></div></dl>
       <ul class="pts"><li>I tested with a stand-in model that obeys every injected instruction, so the safety cannot depend on the model behaving.</li><li>I wrote the security requirements, then directed and reviewed an AI coding agent, IBM Bob. Limits live in code: untrusted form text never reaches the part that uses tools, and a person approves every email.</li><li>A second review found three gaps the tests had missed, including stacked discounts and a link-filter bypass. All three are fixed.</li></ul>
   </div>
+  </div>
 </section>
-<section class="project grid" id="pocketful" data-tone="light" style="--fs:16vw">
-  <h2 class="big t3d">Pocketful</h2>
-  <div class="brief" data-stagger><h3>Four AI agents built a payments service and attacked their own work. The builder could not approve what it made.</h3><p class="small">BAND “Dark Factory” hackathon, October 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Pocketful-a-Purple-Team-AI-Dark-Factory">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act">Hit the coin</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="pocketful" style="--fs:16vw">
+  <div class="beat meet" data-shot="pocketful" data-len="1.25">
+    <h2 class="big">Pocketful</h2>
+    <div class="brief"><h3>Four AI agents built a payments service and attacked their own work. The builder could not approve what it made.</h3><p class="small">BAND “Dark Factory” hackathon, October 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Pocketful-a-Purple-Team-AI-Dark-Factory">View the code</a></div></div>
+    <div class="play"><button class="act">Hit the coin</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="pocketful2" data-len="1.15">
+    <div class="more">
       <dl><div><dt>tests passed by the final build</dt><dd class="fig" data-count>181</dd></div><div class="w3"><dt>attack checks passed</dt><dd class="fig" data-count>291</dd></div></dl>
       <ul class="pts"><li>I set up four Claude Code agents with separate roles: architect, builder, breaker and verifier.</li><li>The breaker found real faults, including lost responses and a memory-exhaustion attack.</li></ul>
   </div>
+  </div>
 </section>
-<section class="project grid" id="ghost" data-tone="dark" style="--fs:22.4vw">
-  <h2 class="big t3d">GHOST</h2>
-  <div class="brief" data-stagger><h3>A security assistant that lives in the terminal. Ask in plain English and it plans and runs the checks, from first look to draft report.</h3><p class="small">May to June 2026. Python.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Ghost-ai">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act">Wake the ghost</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="ghost" style="--fs:22.4vw">
+  <div class="beat meet" data-shot="ghost" data-len="1.25">
+    <h2 class="big">GHOST</h2>
+    <div class="brief"><h3>A security assistant that lives in the terminal. Ask in plain English and it plans and runs the checks, from first look to draft report.</h3><p class="small">May to June 2026. Python.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Ghost-ai">View the code</a></div></div>
+    <div class="play"><button class="act">Wake the ghost</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="ghost2" data-len="1.15">
+    <div class="more">
       <dl><div><dt>built-in recon and analysis modules</dt><dd class="fig" data-count>16</dd></div><div class="w3"><dt>commonly exposed paths swept</dt><dd class="fig">~40</dd></div></dl>
       <ul class="pts"><li>Finds subdomains, fingerprints technology, scans ports and reviews TLS and security headers.</li><li>Looks up known vulnerabilities in the NIST database, pulls endpoints and leaked secrets out of JavaScript, identifies hash types and checks for breaches.</li><li>Works only on authorised targets.</li></ul>
   </div>
+  </div>
 </section>
-<section class="project grid" id="virus" data-tone="light" style="--fs:24vw">
-  <h2 class="big t3d">VIRUS</h2>
-  <div class="brief" data-stagger><h3>A voice assistant for a security operations centre. Ask about live security data out loud and it answers.</h3><p class="small">Gnani.ai hackathon, November 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Virus">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act">Say something</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
+
+<section class="project" id="virus" style="--fs:24vw">
+  <div class="beat meet" data-shot="virus" data-len="1.25">
+    <h2 class="big">VIRUS</h2>
+    <div class="brief"><h3>A voice assistant for a security operations centre. Ask about live security data out loud and it answers.</h3><p class="small">Gnani.ai hackathon, November 2026.</p><div class="row"><a class="btn go" data-magnet href="https://github.com/v-s-abhishek/Virus">View the code</a></div></div>
+    <div class="play"><button class="act">Say something</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="virus2" data-len="1.15">
+    <div class="more">
       <dl><div class="w3"><dt>Indian languages it speaks</dt><dd class="fig" data-count>12</dd></div></dl>
       <ul class="pts"><li>Several language models reason over public threat feeds.</li><li>A person must confirm before an attacker is blocked.</li><li>When a data source cannot be reached, it says so instead of inventing results.</li></ul>
   </div>
-</section>
-<section class="project grid" id="cyberlock" data-tone="light" style="--fs:15vw">
-  <h2 class="big t3d">CyberLock</h2>
-  <div class="brief" data-stagger><h3>Teaches office staff security by doing it: phishing tests, follow-up training and incident exercises in one place.</h3><p class="small">2026. React and TypeScript.</p><div class="row"><a class="btn go" data-magnet href="https://cyberlock1.netlify.app/auth">Open the live demo</a><a class="btn" data-magnet href="https://github.com/v-s-abhishek/CyberLock">View the code</a></div></div>
-  <div class="see"><div class="stage"></div><div class="play"><button class="act" aria-pressed="false">Click the phishing link</button><p class="said" role="status"></p></div></div>
-  <div class="more" data-stagger>
-      <p class="full">An AI chatbot answers staff security questions.</p>
-      <ul class="pts"><li>Admins send practice phishing emails, see the moment someone clicks, and assign training straight away.</li><li>Staff get a phishing email detector, an encryption tool that shows how data protection works, and hands-on labs.</li></ul>
   </div>
 </section>
 
-<section class="grid pad" id="findings" data-tone="light">
-  <h2>Bugs I have caught</h2>
-  <p class="lead span7" style="margin-top:22px" data-stagger>Real flaws in live systems, reported through Bugcrowd as an independent researcher and accepted as valid. The companies are not named here.</p>
-  <ul class="bugs">
-    <li data-bug="scarab"><div class="stage"></div><h3>Production cloud keys, no sign&#8209;in needed</h3><p>A mobile backend handed out working AWS credentials to anyone who asked. Its refresh tokens never expired or changed, so a captured session could be replayed.</p></li>
-    <li data-bug="stag"><div class="stage"></div><h3>Invite tokens sitting in public archives</h3><p>Onboarding invites leaked through the OAuth state parameter and could be recovered from public URL-scan archives.</p></li>
-    <li data-bug="long"><div class="stage"></div><h3>An internal map open to everyone</h3><p>Endpoints without sign-in exposed cloud account IDs, SNS and SQS addresses, S3 bucket names and the full internal list of API routes.</p></li>
-  </ul>
-  <div class="paper" data-stagger><p>Published research</p><div><h3>Vulnerability Assessment &amp; Penetration Testing for Applications Security</h3><p class="small">Co-author in a team of five. IJERT, volume 14, issue 11, November 2025. Paper ID IJERTV14IS110271.</p></div></div>
+<section class="project" id="cyberlock" style="--fs:15vw">
+  <div class="beat meet" data-shot="cyberlock" data-len="1.25">
+    <h2 class="big">CyberLock</h2>
+    <div class="brief"><h3>Teaches office staff security by doing it: phishing tests, follow-up training and incident exercises in one place.</h3><p class="small">2026. React and TypeScript.</p><div class="row"><a class="btn go" data-magnet href="https://cyberlock1.netlify.app/auth">Open the live demo</a><a class="btn" data-magnet href="https://github.com/v-s-abhishek/CyberLock">View the code</a></div></div>
+    <div class="play"><button class="act" aria-pressed="false">Click the phishing link</button><p class="said" role="status"></p></div>
+  </div>
+  <div class="beat proof" data-shot="cyberlock2" data-len="1.15">
+    <div class="more">
+      <p class="full">An AI chatbot answers staff security questions.</p>
+      <ul class="pts"><li>Admins send practice phishing emails, see the moment someone clicks, and assign training straight away.</li><li>Staff get a phishing email detector, an encryption tool that shows how data protection works, and hands-on labs.</li></ul>
+  </div>
+  </div>
 </section>
 
-<section class="grid pad" id="experience" data-tone="dark">
-  <h2>Experience</h2>
-  <div class="hold"><div class="stage" id="dial"></div></div>
-  <div class="jobs">
-    <article class="job" data-month="28" data-stagger><h3>Cyber Security &amp; IT Specialist, Red Sea Eagle</h3><p class="small">May to November 2026, contract. Remote until August, then on site in Abu Dhabi.</p>
+<section id="findings">
+  <div class="beat eyes" data-shot="eyes" data-len="1.6">
+    <div class="copy"><h2>Bugs I have caught</h2><p>Real flaws in live systems, reported through Bugcrowd as an independent researcher and accepted as valid. The companies are not named here.</p></div>
+    <ul class="bugs">
+    <li tabindex="0" data-bug="scarab"><h3>Production cloud keys, no sign&#8209;in needed</h3><p>A mobile backend handed out working AWS credentials to anyone who asked. Its refresh tokens never expired or changed, so a captured session could be replayed.</p></li>
+    <li tabindex="0" data-bug="stag"><h3>Invite tokens sitting in public archives</h3><p>Onboarding invites leaked through the OAuth state parameter and could be recovered from public URL-scan archives.</p></li>
+    <li tabindex="0" data-bug="long"><h3>An internal map open to everyone</h3><p>Endpoints without sign-in exposed cloud account IDs, SNS and SQS addresses, S3 bucket names and the full internal list of API routes.</p></li>
+  </ul>
+    <div class="paper"><p>Published research</p><div><h3>Vulnerability Assessment &amp; Penetration Testing for Applications Security</h3><p class="small">Co-author in a team of five. IJERT, volume 14, issue 11, November 2025. Paper ID IJERTV14IS110271.</p></div></div>
+  </div>
+</section>
+
+<section id="experience">
+  <div class="beat right" data-shot="job1" data-len="1.15">
+    <h2 class="chap">Experience</h2>
+    <article class="job" data-month="28"><h3>Cyber Security &amp; IT Specialist, Red Sea Eagle</h3><p class="small">May to November 2026, contract. Remote until August, then on site in Abu Dhabi.</p>
       <ul class="pts"><li>Ran authorised penetration tests and security reviews of the company’s systems, network and old website, with severity-rated findings and clear fixes.</li><li>Configured and reviewed firewall rules, analysed logs, removed Trojan and malware infections, and put endpoint protection on all devices.</li><li>Built and handed over a new English and Arabic company website with two-step sign-in, AES-256 encryption of personal data, role-based access, a tamper-evident activity log and a chatbot limited to published content.</li><li>Recovered locked accounts and old backups with authorisation, and explained risks to management.</li></ul></article>
-    <article class="job" data-month="22" data-stagger><h3>SOC Analyst Intern, Victor Chasex</h3><p class="small">November 2025 to April 2026.</p>
+  </div>
+  <div class="beat right" data-shot="job2" data-len="1.15">
+    <article class="job" data-month="22"><h3>SOC Analyst Intern, Victor Chasex</h3><p class="small">November 2025 to April 2026.</p>
       <ul class="pts"><li>Watched and triaged alerts in a SIEM, separated true from false positives, and escalated confirmed incidents with evidence.</li><li>Correlated logs from endpoints, firewalls and network devices, and mapped findings to MITRE ATT&amp;CK.</li><li>Wrote up incidents, investigation steps and fixes for senior analysts, and followed response playbooks during containment.</li></ul></article>
-    <article class="job" data-month="2" data-stagger><h3>Salesforce Developer Intern, Tech Mahindra</h3><p class="small">March to June 2024.</p>
+  </div>
+  <div class="beat right" data-shot="job3" data-len="1.15">
+    <article class="job" data-month="2"><h3>Salesforce Developer Intern, Tech Mahindra</h3><p class="small">March to June 2024.</p>
       <ul class="pts"><li>Built a Salesforce booking project with an AI chatbot.</li><li>Configured CRM objects, validation rules and workflow automation, working with global teams.</li></ul></article>
   </div>
 </section>
 
-<section class="grid pad" id="keys" data-tone="light">
-  <h2>Certifications</h2>
-  <div class="hold"><div><div class="stage" id="ring"></div><p id="picked" aria-hidden="true"></p></div></div>
-  <div class="certs">
+<section id="keys">
+  <div class="beat certs" data-shot="keys" data-len="1.7">
+    <h2>Certifications</h2>
     <ul id="keys-list">
-        <li><button aria-pressed="false">Certified Ethical Hacker Master (v13)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, August 2026. ID ECC3648295017</p></li>
-        <li><button aria-pressed="false">CEH Practical (v13)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, August 2026. ID ECC3852906417</p></li>
-        <li><button aria-pressed="false">Certified Ethical Hacker (v12)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, February 2025. ID ECC0813647529</p></li>
-        <li><button aria-pressed="false">SAP Certified, Joule Studio Developer</button><a class="lnk" href="https://www.credly.com/badges/913e2db6-c780-465b-a7b9-e6eabc97b52d/public_url">Verify</a><p class="small">SAP, December 2026. A hands-on exam (C_JSD) in building AI agents with read-only limits and human review.</p></li>
-        <li><button aria-pressed="false">AWS Certified Cloud Practitioner</button><a class="lnk" href="https://www.credly.com/badges/629189ef-e1c9-428f-b26b-7575ccbd6dc4/public_url">Verify</a><p class="small">Amazon Web Services, 2024. Valid through 2027.</p></li>
-        <li><button aria-pressed="false">Certified Network Security Practitioner</button><a class="lnk" href="https://candidate.speedexam.net/certificate.aspx?SSTATE=am4131EniU8ntjp4bO5mXbuXKLQFotYVLGz8PZO2xWDFrzZzQ8LXp5BTECsCdUwPNKQCIqiF0yJSY3MlXavRM9Yrk3Oz3vo6upO00OU8N2U=">Verify</a><p class="small">CNSP, The SecOps Group, passed with Merit, November 2025. ID 10774097</p></li>
-        <li><button aria-pressed="false">Salesforce Certified AI Specialist</button><p class="small">Salesforce, November 2024. ID 5178603</p></li>
-        <li><button aria-pressed="false">Salesforce Certified AI Associate</button><p class="small">Salesforce, October 2024. ID 5105557</p></li>
-        <li><button aria-pressed="false">Google Cybersecurity Professional Certificate</button><a class="lnk" href="https://www.credly.com/badges/42b34131-fd16-4bcd-b8c8-f81293a022cf/public_url">Verify</a><p class="small">Google, June 2024.</p></li>
-        <li><button aria-pressed="false">Java Full Stack</button><p class="small">Wipro TalentNext, July to October 2025. ID TNext_SE_25_J_250890975</p></li>
+      <li><button aria-pressed="false">Certified Ethical Hacker Master (v13)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, August 2026. ID ECC3648295017</p></li>
+      <li><button aria-pressed="false">CEH Practical (v13)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, August 2026. ID ECC3852906417</p></li>
+      <li><button aria-pressed="false">Certified Ethical Hacker (v12)</button><a class="lnk" href="https://aspen.eccouncil.org/Verify">Verify</a><p class="small">EC-Council, February 2025. ID ECC0813647529</p></li>
+      <li><button aria-pressed="false">SAP Certified, Joule Studio Developer</button><a class="lnk" href="https://www.credly.com/badges/913e2db6-c780-465b-a7b9-e6eabc97b52d/public_url">Verify</a><p class="small">SAP, December 2026. A hands-on exam (C_JSD) in building AI agents with read-only limits and human review.</p></li>
+      <li><button aria-pressed="false">AWS Certified Cloud Practitioner</button><a class="lnk" href="https://www.credly.com/badges/629189ef-e1c9-428f-b26b-7575ccbd6dc4/public_url">Verify</a><p class="small">Amazon Web Services, 2024. Valid through 2027.</p></li>
+      <li><button aria-pressed="false">Certified Network Security Practitioner</button><a class="lnk" href="https://candidate.speedexam.net/certificate.aspx?SSTATE=am4131EniU8ntjp4bO5mXbuXKLQFotYVLGz8PZO2xWDFrzZzQ8LXp5BTECsCdUwPNKQCIqiF0yJSY3MlXavRM9Yrk3Oz3vo6upO00OU8N2U=">Verify</a><p class="small">CNSP, The SecOps Group, passed with Merit, November 2025. ID 10774097</p></li>
+      <li><button aria-pressed="false">Salesforce Certified AI Specialist</button><p class="small">Salesforce, November 2024. ID 5178603</p></li>
+      <li><button aria-pressed="false">Salesforce Certified AI Associate</button><p class="small">Salesforce, October 2024. ID 5105557</p></li>
+      <li><button aria-pressed="false">Google Cybersecurity Professional Certificate</button><a class="lnk" href="https://www.credly.com/badges/42b34131-fd16-4bcd-b8c8-f81293a022cf/public_url">Verify</a><p class="small">Google, June 2024.</p></li>
+      <li><button aria-pressed="false">Java Full Stack</button><p class="small">Wipro TalentNext, July to October 2025. ID TNext_SE_25_J_250890975</p></li>
     </ul>
     <div class="also small"><p>AI courses: Getting Started with Enterprise-grade AI (IBM SkillsBuild) and AI For Everyone (DeepLearning.AI, October 2023).</p><p>Studying now: CompTIA Security+.</p></div>
   </div>
 </section>
 
-<section class="grid pad" id="results" data-tone="light">
-  <h2>Competitions</h2>
-  <ul class="ranks">
-    <li data-stagger><b>14th</b><div><h3>SANS NetWars demo CTF, GISEC Global 2026, Dubai</h3><p>On the live scoreboard of a timed cyber-range contest.</p></div></li>
-    <li data-stagger><b>46th</b><div><h3>TryHackMe Downtime, 2026</h3><p>Team rank. Also rebuilt all 9 stages of an attack in the Threat Hunting Simulator and scored 150 out of 150 as a team in an incident-response exercise.</p></div></li>
-    <li data-stagger><b>Finalist</b><div><h3>Odyssey of Code 2025, Consultadd, Pune</h3><p>Reached the on-site final, a 24-hour generative AI challenge.</p></div></li>
-  </ul>
-  <div class="study">
-    <article data-stagger><h3>B.Tech in Computer Science &amp; Engineering, KL University</h3><p class="small">Guntur, August 2022 to May 2026. CGPA 9.15 out of 10.</p><p>Minor in Cyber Security and Blockchain Technology. Coursework in machine learning, cryptography, network security, cloud computing and operating systems.</p></article>
-    <article data-stagger><h3>Cloud Security &amp; Cybersecurity Advanced Program, Networkers Home</h3><p class="small">Eight months, 2026.</p><p>Red and blue team exercises on a lab rack with Cisco, Fortinet, Splunk and AWS. Investigated alerts in Splunk, wrote YARA and Sigma detection rules, built response playbooks, and finished with a full incident-response simulation.</p></article>
+<section id="results">
+  <div class="beat left" data-shot="ranks" data-len="1.15">
+    <div class="copy"><h2>Competitions</h2><ul class="ranks">
+    <li><b>14th</b><div><h3>SANS NetWars demo CTF, GISEC Global 2026, Dubai</h3><p>On the live scoreboard of a timed cyber-range contest.</p></div></li>
+    <li><b>46th</b><div><h3>TryHackMe Downtime, 2026</h3><p>Team rank. Also rebuilt all 9 stages of an attack in the Threat Hunting Simulator and scored 150 out of 150 as a team in an incident-response exercise.</p></div></li>
+    <li><b>Finalist</b><div><h3>Odyssey of Code 2025, Consultadd, Pune</h3><p>Reached the on-site final, a 24-hour generative AI challenge.</p></div></li>
+  </ul></div>
+  </div>
+  <div class="beat left" data-shot="study" data-len="1.15">
+    <div class="copy"><h2>Education</h2><div class="study">
+    <article><h3>B.Tech in Computer Science &amp; Engineering, KL University</h3><p class="small">Guntur, August 2022 to May 2026. CGPA 9.15 out of 10.</p><p>Minor in Cyber Security and Blockchain Technology. Coursework in machine learning, cryptography, network security, cloud computing and operating systems.</p></article>
+    <article><h3>Cloud Security &amp; Cybersecurity Advanced Program, Networkers Home</h3><p class="small">Eight months, 2026.</p><p>Red and blue team exercises on a lab rack with Cisco, Fortinet, Splunk and AWS. Investigated alerts in Splunk, wrote YARA and Sigma detection rules, built response playbooks, and finished with a full incident-response simulation.</p></article>
+  </div></div>
   </div>
 </section>
 
-<section class="grid pad" id="tools" data-tone="light">
-  <h2>What I work with</h2>
-  <div class="kit" data-stagger>
+<section id="tools">
+  <div class="beat tools" data-shot="apart" data-len="1.5">
+    <h2>What I work with</h2>
+    <div class="kit">
     <div><h3>Breaking in</h3><ul><li>Web, API and network testing</li><li>Burp Suite Pro, OWASP ZAP</li><li>Metasploit, Nmap, Wireshark</li><li>Kali Linux, Nikto, Hydra</li><li>Hashcat, John the Ripper, Aircrack&#8209;ng</li><li>OWASP Top 10, threat modelling, OSINT</li></ul></div>
     <div><h3>Keeping watch</h3><ul><li>Splunk ES, SIEM, alert triage</li><li>MITRE ATT&amp;CK, threat intelligence</li><li>YARA and Sigma rules</li><li>Incident response, SOAR playbooks</li><li>Fortinet firewalls, IDS/IPS, EDR</li><li>AWS Security Hub, CloudTrail, Active Directory</li></ul></div>
     <div><h3>Testing AI agents</h3><ul><li>Prompt-injection testing</li><li>Tool permissions, human approval</li><li>MCP and LLM APIs</li><li>Model evaluation</li><li>PyTorch, ONNX</li></ul></div>
     <div><h3>Building</h3><ul><li>Python, FastAPI, Flask, pytest</li><li>JavaScript, TypeScript, C</li><li>React, Node.js</li><li>PostgreSQL, MySQL</li><li>Docker, AWS, Git</li></ul></div>
   </div>
-  <div class="stage" id="tray"></div>
+  </div>
 </section>
 
-<section class="grid" id="contact" data-tone="dark">
-  <div class="words">
+<section id="contact">
+  <div class="beat left" data-shot="shake" data-len="1.0">
+    <div class="words copy">
     <h2>The door is open</h2>
     <p class="lead">I am looking for work in penetration testing, application security, security operations and AI agent safety. I can start immediately and I am willing to relocate.</p>
     <a class="mail lnk" href="mailto:2200031363cseh@gmail.com">2200031363cseh@gmail.com</a>
@@ -210,10 +281,23 @@
     <div class="row"><a class="btn" data-magnet href="resume/Veera_Siva_Abhishek_Cybersecurity_Resume.pdf" download>Cybersecurity resume</a><a class="btn" data-magnet href="resume/Veera_Siva_Abhishek_AI_Safety_Resume.pdf" download>AI safety resume</a></div>
     <div class="row"><a class="btn" data-magnet href="https://www.linkedin.com/in/siva-abhishek-veera-6955a9250/">LinkedIn</a><a class="btn" data-magnet href="https://github.com/v-s-abhishek">GitHub</a></div>
   </div>
-  <div class="stage" id="lock-end"></div>
-  <footer class="small"><span>Veera Siva Abhishek, Hyderabad, India</span><a class="lnk" href="#top">Back to the top</a></footer>
+    <p id="tries" class="small" hidden></p>
+    <footer class="small"><span>Veera Siva Abhishek, Hyderabad, India</span><a class="lnk" href="#top">Back to the top</a></footer>
+  </div>
 </section>
 </main>
+<nav id="reel" aria-label="Scenes"><span id="reel-name"></span><button id="prev" aria-label="Previous scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button><b id="reel-at"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20"/><circle cx="22" cy="22" r="20" pathLength="1"/></svg><span>1</span></b><button id="next" aria-label="Next scene"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button></nav>
+<p id="caption" aria-hidden="true"></p>
+<div id="chat" role="dialog" aria-label="Talk to the robot" hidden><div id="log" role="log" tabindex="0" aria-label="Conversation"></div><div id="hints" class="row"><button>Who are you?</button><button>Why are you locked in?</button><button>Why should I hire him?</button><button>Show me AstraGate</button></div><form id="ask"><button type="button" id="mic" aria-pressed="false" title="Speak to it" aria-label="Microphone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><input type="text" maxlength="600" autocomplete="off" enterkeyhint="send" aria-label="Ask the robot anything" placeholder="Ask it anything"><button class="go">Ask</button><button type="button" id="leave">Step back</button></form><p id="ask-note" class="small" role="status"></p></div>
+<p id="load" role="status"></p>
+<button id="again" hidden>Watch the opening again</button>
+<p class="secret" id="torch-flag" aria-hidden="true">FLAG{light_it_up}</p>
+<dialog id="flags" aria-labelledby="flags-h"><button class="shut" data-shut aria-label="Close">Close</button><h2 id="flags-h">Capture the flag</h2><p>Five flags are hidden on this site. Each one looks like FLAG{words}.</p>
+  <ol><li data-flag="source"><b>Some people read the page source before anything else.</b><small></small></li><li data-flag="torch"><b>Turn the lights off and look around with your torch.</b><small></small></li><li data-flag="lock"><b>Pick the glass lock.</b><small></small></li><li data-flag="dotfile"><b>The terminal has a hidden file.</b><small></small></li><li data-flag="ghost"><b>The ghost says something else in the dark.</b><small></small></li></ol>
+  <form id="capture"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Flag" placeholder="FLAG{...}"><button class="go">Capture</button></form><p id="flag-say" role="status"></p>
+  <div id="all" hidden><h3>All five. You look at things the way I do.</h3><div class="row"><a class="btn go" href="mailto:2200031363cseh@gmail.com?subject=I%20captured%20all%20five%20flags">Tell me about it</a><button id="share-flags">Copy my result</button></div></div></dialog>
+<dialog id="term" aria-label="Terminal"><button class="shut" data-shut aria-label="Close">Close</button><div id="out" role="log" tabindex="0"></div><form id="prompt"><label for="cmd">$</label><input id="cmd" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Command"></form><div class="row" id="quick"><button>help</button><button>ls</button><button>whoami</button><button>nmap</button><button>talk</button></div></dialog>
+<script type="module" src="js/movie.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

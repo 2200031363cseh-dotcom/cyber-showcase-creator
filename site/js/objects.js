@@ -15,26 +15,28 @@ export let onBytes = () => {};
 export const setOnBytes = (f) => { onBytes = f; };
 const raw = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 // Models are plain JSON: 16-bit positions, short normals and indices, named parts. See each part's fields below.
+export function build(list) {
+  const root = new THREE.Group(), mats = {};
+  for (const n of list) {
+    const parts = n.g.map((q) => {
+      const g = new THREE.BufferGeometry(), p = new Uint16Array(raw(q.p)), v = new Float32Array(p.length);
+      for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) v[i + k] = q.o[k] + p[i + k] * q.s / 65535;
+      g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new (q.f ? Int16Array : Int8Array)(raw(q.n)), 3, true));
+      if (q.c) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(raw(q.c)), 3, true));
+      g.setIndex(new THREE.BufferAttribute(new (q.w ? Uint32Array : Uint16Array)(raw(q.i)), 1));
+      return new THREE.Mesh(g, mats[q.m] ||= new THREE.MeshBasicMaterial({ name: q.m }));
+    });
+    const o = parts.length === 1 ? parts[0] : new THREE.Group().add(...parts);
+    o.name = n.name; if (n.t) o.position.fromArray(n.t); if (n.r) o.quaternion.fromArray(n.r); if (n.s) o.scale.fromArray(n.s);
+    root.add(o);
+  }
+  return root;
+}
 function load(name) {
   return cache[name] ||= (async () => {
     const r = await fetch(`./models/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
-    const text = await r.text(); onBytes(name, text.length);
-    const root = new THREE.Group(), mats = {};
-    for (const n of JSON.parse(text)) {
-      const parts = n.g.map((q) => {
-        const g = new THREE.BufferGeometry(), p = new Uint16Array(raw(q.p)), v = new Float32Array(p.length);
-        for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) v[i + k] = q.o[k] + p[i + k] * q.s / 65535;
-        g.setAttribute('position', new THREE.BufferAttribute(v, 3));
-        g.setAttribute('normal', new THREE.BufferAttribute(new (q.f ? Int16Array : Int8Array)(raw(q.n)), 3, true));
-        if (q.c) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(raw(q.c)), 3, true));
-        g.setIndex(new THREE.BufferAttribute(new (q.w ? Uint32Array : Uint16Array)(raw(q.i)), 1));
-        return new THREE.Mesh(g, mats[q.m] ||= new THREE.MeshBasicMaterial({ name: q.m }));
-      });
-      const o = parts.length === 1 ? parts[0] : new THREE.Group().add(...parts);
-      o.name = n.name; if (n.t) o.position.fromArray(n.t); if (n.r) o.quaternion.fromArray(n.r); if (n.s) o.scale.fromArray(n.s);
-      root.add(o);
-    }
-    return root;
+    const text = await r.text(); onBytes(name, text.length); return build(JSON.parse(text));
   })();
 }
 
@@ -66,9 +68,9 @@ function keyHeight(x) {
 }
 export async function lock() {
   const [a, b] = await Promise.all([load('lock'), load('shell')]), src = a.clone(true);
-  const pins = accent({ roughness: .22 }), chrome = steel({ roughness: .12 });
+  const pins = PX.map(() => accent({ roughness: .22, emissive: ACCENT, emissiveIntensity: 0 })), chrome = steel({ roughness: .12 });
   const mats = { cutB: satin(0x1a1a1d), plug: steel({ roughness: .24 }), steel: chrome, driver: chrome, key: steel({ roughness: .16 }), bow: accent() };
-  for (let i = 0; i < 6; i++) mats['pin' + i] = pins;
+  for (let i = 0; i < 6; i++) mats['pin' + i] = pins[i];
   dress(src, mats);
   const block = dress(b.clone(true), { glass: glass({ thickness: 1.7, dispersion: 6 }) }); block.traverse((o) => o.isMesh && isGlass(o));
   const group = new THREE.Group(), inner = new THREE.Group(), rotor = new THREE.Group();
@@ -78,16 +80,20 @@ export async function lock() {
   const drivers = PX.map((x) => { const d = find(src, 'driver').clone(); d.position.x = x; inner.add(d); return d; });
   const springs = PX.map((x) => { const d = find(src, 'spring').clone(); d.position.x = x; inner.add(d); return d; });
   const y = PX.map(() => .5);
+  const tool = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [.03, -.1, 0], [.16, -.2, 0], [.5, -.24, 0], [3, -.25, 0], [6.4, -.2, 0]].map((v) => new THREE.Vector3(...v))), 60, .045, 10), chrome);
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(4.1, .07), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, toneMapped: false })); line.position.set(0, .7, 0); line.renderOrder = 9;
+  tool.castShadow = true; tool.visible = line.visible = false; inner.add(tool, line);
+  const red = new THREE.Color(0xd42e00), done = new THREE.Color(0xf1f1ee), wait = new THREE.Color(0x4a1a0e); let tx = 2;
   // slide: how far the key is out. turn: 0 locked, 1 open. burst: 0 assembled, 1 exploded view.
-  const st = { slide: 5.4, turn: 0, burst: 1.25, slideTo: 5.4, turnTo: 0, burstTo: 1, spin: 0, age: 0 };
+  const st = { slide: 5.4, turn: 0, burst: 1.25, slideTo: 5.4, turnTo: 0, burstTo: 1, spin: 0, age: 0, game: null };
   return {
-    group, size: [7.1, 4.1], state: st,
+    group, size: [7.1, 4.1], state: st, light: [2.3, 1.5],
     update(s) {
       st.age += s.dt;
       const q = s.still;
       st.burst = q ? st.burstTo : damp(st.burst, st.burstTo, 2.6, s.dt);
       st.slide = q ? st.slideTo : damp(st.slide, st.slideTo, 3.2, s.dt);
-      const seated = st.slide < .03 && st.burst < .05;
+      const g = st.game, seated = (g ? g.i > 5 : st.slide < .03) && st.burst < .05;
       st.turn = q ? st.turnTo : damp(st.turn, seated ? st.turnTo : 0, 4.2, s.dt);
       const e = st.burst, part = (i) => smooth(clamp(e * 1.75 - i * .14));     // parts leave one after another
       key.position.set(st.slide + e * 1.1, 0, e * .5);
@@ -96,13 +102,17 @@ export async function lock() {
       block.position.set(0, 0, -e * 1.5); block.rotation.y = -e * .12;
       PX.forEach((x, i) => {
         const h = keyHeight(x - st.slide), top = .7 + (h - CUT[i]), k = part(5 - i), sway = q ? 0 : Math.sin(s.t * 1.2 + i * .9) * .05 * k;
-        y[i] = q ? top : damp(y[i], top, 26, s.dt);
+        if (g) { const to = g.set[i] ? .7 : i === g.i ? g.y : .28; y[i] = i === g.i ? to : damp(y[i], to, 22, s.dt); }
+        else y[i] = q ? top : damp(y[i], top, 26, s.dt);
+        const ok = g && g.set[i], hot = g && i === g.i; pins[i].color.lerp(ok ? done : g && !hot ? wait : red, q ? 1 : 1 - Math.exp(-14 * s.dt)); pins[i].emissiveIntensity = damp(pins[i].emissiveIntensity, hot ? .75 : 0, 12, s.dt);
         kps[i].position.set(x * (1 + .12 * k), y[i] + k * .55 + sway, k * 1.15);
         const base = Math.max(st.turn > .02 ? .7 : y[i], .3);
         drivers[i].position.set(x * (1 + .16 * k), base + k * 1.15 + sway, k * .95); drivers[i].rotation.y = k * 2;
         springs[i].position.set(x * (1 + .2 * k), base + .5 + k * 1.55 + sway, k * .75);
         springs[i].scale.y = (2.3 - base - .5) * (1 - .22 * k);
       });
+      key.visible = !g; tool.visible = !!g && g.i < 6; line.visible = !!g && st.turn < .1; line.material.opacity = .85;
+      if (g && g.i < 6) { tx = damp(tx, PX[g.i], 14, s.dt); tool.position.set(tx, y[g.i] - .7 + CUT[g.i] - .03, 0); tool.rotation.z = (y[g.i] - .6) * -.12; }
       rotor.rotation.x = st.turn * 1.2;
       const out = clamp(st.slide / 5.4) * (st.roam || 0);                 // make room for a key that is still outside
       inner.scale.setScalar(1 - .2 * clamp(e) - .2 * out); inner.position.x = -1.2 - .6 * out;
@@ -143,7 +153,7 @@ export async function gate() {
   const put = (x, y = Y, r = 0) => { pill.position.set(x, y, 0); pill.rotation.set(0, 0, Math.PI / 2 + r); };
   put(-1.95);
   return {
-    group, size: [6.5, 5.0],
+    group, size: [6.5, 5.0], light: [1.8, 2.1],
     // decide: 'allow' | 'block' | 'hold'
     send(decide, cb) { S.kind = 'roll'; S.next = decide; S.at = 0; done = cb; pill.scale.setScalar(1); put(-2.1); L.forEach((l) => { l.emissiveIntensity = 0; }); },
     answer(ok, cb) { S.kind = ok ? 'allow' : 'block'; S.at = 0; done = cb; },
@@ -279,7 +289,7 @@ export async function coin() {
   c.position.set(-.75, -.45, 0); h.position.set(1.62, -1.35, .2);
   let sw = 9, wob = 0, landed = false;
   return {
-    group, size: [5.2, 4.1],
+    group, size: [5.2, 4.1], light: [1.7, 1.7],
     hit() { sw = 0; landed = false; },
     update(s) {
       sw += s.dt * (s.still ? 9 : 1);
@@ -302,12 +312,12 @@ export async function coin() {
 // ---------------------------------------------------------------- GHOST
 export async function ghost() {
   const src = await load('ghost'), group = new THREE.Group(), inner = new THREE.Group();
-  dress(src, { ghost: glass({ thickness: 1.3, roughness: .03, dispersion: 7, attenuationColor: new THREE.Color(0xeaf0f2) }), eye: white({ roughness: .1, emissive: 0xffffff, emissiveIntensity: .35 }), cheek: accent() });
+  dress(src, { ghost: glass({ thickness: 1.0, roughness: .03, dispersion: 2.5, attenuationColor: new THREE.Color(0xeaf0f2) }), eye: white({ roughness: .1, emissive: 0xffffff, emissiveIntensity: .35 }), cheek: accent() });
   inner.add(...[...src.children]); group.add(inner); isGlass(find(inner, 'body'));
   const eyes = [find(inner, 'eyeL'), find(inner, 'eyeR')], mouth = find(inner, 'mouth');
   let boo = 0, look = 0, tilt = 0;
   return {
-    group, size: [3.1, 2.9],
+    group, size: [3.1, 2.9], light: [1.4, 1.5],
     boo() { boo = 1; },
     update(s) {
       boo = Math.max(0, boo - s.dt * .75);
@@ -373,7 +383,7 @@ export async function padlock() {
   const px = -.68; rest.forEach((o) => { o.position.x -= px; }); body.position.x = px;
   let ang = 0, w = 0, open = 0, tug = 0;
   return {
-    group, size: [3.0, 4.3], open: false,
+    group, size: [3.0, 4.3], open: false, light: [1.3, 1.6],
     tug() { tug = 1; w += 3.2; },
     update(s) {
       open = s.still ? +this.open : damp(open, this.open ? 1 : 0, 9, s.dt);
@@ -491,7 +501,7 @@ export async function glyphs() {
 
 // ---------------------------------------------------------------- dust
 const dustVertex = (body, vars) => `${vars} varying float vA; attribute float seed; uniform float uTime, uPx, uTone;\nvoid main(){ vec3 p; float a = 1., size = 1.; ${body}\n vec4 mv = modelViewMatrix * vec4( p, 1. ); gl_Position = projectionMatrix * mv; gl_PointSize = max( 1.2, uPx * size * 24. / -mv.z ); vA = a; }`;
-const dustFragment = `varying float vA; uniform vec3 uCold, uHot; uniform float uTone, uHeat; void main(){ float d = length( gl_PointCoord - .5 ) * 2.; float a = smoothstep( 1., .1, d ) * vA; if ( a < .01 ) discard; gl_FragColor = vec4( mix( uCold, uHot, uHeat ), a ); \n#include <colorspace_fragment>\n }`;
+const dustFragment = `varying float vA; uniform vec3 uCold, uHot; uniform float uTone, uHeat; void main(){ float d = length( gl_PointCoord - .5 ) * 2.; float a = smoothstep( 1., .1, d ) * vA; gl_FragColor = vec4( mix( uCold, uHot, uHeat ), a ); \n#include <colorspace_fragment>\n }`;
 const seeds = (n) => { const s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = (Math.sin(i * 127.1) * 43758.5453) % 1; return s.map(Math.abs); };
 function points(n, body, vars, uniforms, blending) {
   const g = new THREE.BufferGeometry(), uni = { uTime: { value: 0 }, uPx: { value: 3 }, uTone: { value: 0 }, uHeat: { value: 0 }, uCold: { value: new THREE.Color(0x55554f) }, uHot: { value: new THREE.Color(ACCENT) }, ...uniforms };

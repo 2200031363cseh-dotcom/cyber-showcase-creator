@@ -1,202 +1,180 @@
-// Places every 3D object over its spot in the page, and drives scroll, pointer and reveal motion.
+// The director: turns scrolling into a place in the film, brings the words in and out, and hands the robot its props.
+import { cine } from './movie.js';
 import * as THREE from 'three';
-import { studioEnv, rotunda, glassShadow, chooseQuality, Q, PITCH, FRONT, SUN_AT, ACCENT } from './studio.js';
+import { voidEnv, chooseQuality, Q } from './studio.js';
 import * as O from './objects.js';
-import { pacer, TOO_SOON } from './pace.js';
+import { pacer } from './pace.js';
+import { makeSurfaces } from './surface.js';
+import { film as makeFilm } from './film.js';
+import { alive } from './robot.js';
+import { TOUR, PICK, OPEN, TALK, MOOD } from './shots.js';
+import { makeVoice } from './voice.js';
+import { makeChat } from './chat.js';
+import { LINES } from './lines.js';
+import { extras } from './extras.js';
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
-const { clamp, damp, smooth } = O;
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), fine = matchMedia('(hover: hover) and (pointer: fine)');
-const root = document.documentElement;
-const phone = innerWidth < 860;
+const { clamp, damp, smooth } = O, mix = (a, b, k) => a + (b - a) * k, soft = (x) => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), fine = matchMedia('(hover: hover) and (pointer: fine)'), root = document.documentElement;
+const kept = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch { return null; } };
+let tall = innerWidth < 860;
 
-// ------------------------------------------------------------ renderer
+// ------------------------------------------------------------ renderer. The canvas is see-through, so that big words can stand behind the robot.
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' }); } catch { /* no WebGL: the page works as text */ }
-if (!renderer) root.classList.add('no3d');
-
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 1, 60), D = 24, WALL = FRONT;
-camera.position.z = D;
-let W = 0, H = 0, unit = 1, quality = 1, room, sun, haze, swirl;
+try { renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch { /* no WebGL: the page works as text */ }
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(27, 1, 1, 400); let W = innerWidth, H = innerHeight, quality = 1, film = null, booted = false, night = false, nightK = 0;
 if (renderer) {
-  chooseQuality(renderer.getContext(), phone); quality = Math.min(devicePixelRatio || 1, Q.dpr);
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.transmissionResolutionScale = Q.glass;
-  scene.environment = studioEnv(renderer); scene.environmentIntensity = .9;
-  sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(...SUN_AT); sun.castShadow = true;
-  sun.shadow.mapSize.set(Q.shadow, Q.shadow); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = Q.shadow / 230;
-  scene.add(sun, sun.target);
-  room = rotunda(); haze = O.haze(Math.round((phone ? 260 : 560) * Q.dust)); swirl = O.vortex(Math.round((phone ? 1500 : 3400) * Q.dust)); swirl.visible = false; scene.add(room, haze, swirl);
-}
-const at = (z) => unit * (D - z) / D;             // world units per CSS pixel at depth z
-function resize() {
-  W = innerWidth; H = innerHeight;
-  if (!renderer) return;
-  W = $('#gl').clientWidth || W; H = $('#gl').clientHeight || H;
-  camera.aspect = W / H; camera.updateProjectionMatrix();
-  unit = 2 * D * Math.tan(camera.fov * Math.PI / 360) / H;
-  renderer.setPixelRatio(quality); renderer.setSize(W, H, false);
-  room.userData.u.uRes.value.set(W * quality, H * quality);
-  const c = sun.shadow.camera, hw = W * unit / 2 + 1.4, hh = H * unit / 2 + 1.4;
-  Object.assign(c, { left: -hw, right: hw, top: hh, bottom: -hh, near: 1, far: 46 }); c.updateProjectionMatrix();
-  remember(); titles.forEach(measure);
-}
-// Where things sit in the page, remembered instead of asked for on every frame. Sticky parts are the exception.
-const spots = new Map();
-function remember() { spots.clear(); }
-function spot(el) {
-  if (el._sticky === undefined) el._sticky = !!el.closest('.hold');
-  if (el._sticky) return el.getBoundingClientRect();
-  let b = spots.get(el);
-  if (!b) { const r = el.getBoundingClientRect(); spots.set(el, b = { left: r.left, y: r.top + scrollY, width: r.width, height: r.height }); }
-  b.top = b.y - nowY; b.bottom = b.top + b.height; return b;
-}
-let nowY = scrollY;
-
-// ------------------------------------------------------------ stages
-const stages = [];
-function stage(el, make, opt = {}) {
-  if (!el || !renderer) return null;
-  const s = { el, make, opt, obj: null, yaw: 0, vyaw: 0, drag: false, state: 'wait' };
-  stages.push(s);
-  el.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button,a')) return;
-    s.drag = true; s.x = e.clientX; s.moved = 0; el.setPointerCapture(e.pointerId); el.classList.add('held');
-  });
-  el.addEventListener('pointermove', (e) => { if (!s.drag) return; const d = e.clientX - s.x; s.x = e.clientX; s.moved += Math.abs(d); s.vyaw = d * .7; s.yaw += d * .011; opt.onDrag?.(d); });
-  const up = (tap) => () => { if (!s.drag) return; s.drag = false; el.classList.remove('held'); if (tap && s.moved < 6) opt.onTap?.(); };
-  el.addEventListener('pointerup', up(true)); el.addEventListener('pointercancel', up(false));
-  return s;
-}
-const blotGeo = new THREE.PlaneGeometry(1, 1);
-const blot = () => new THREE.Mesh(blotGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { c: { value: new THREE.Color(ACCENT) } }, vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform vec3 c; void main(){ float d = length(v)*2.; gl_FragColor = vec4(c, .55*pow(max(0.,1.-d),1.6)); \n#include <colorspace_fragment>\n }' }));
-// Compile an object's shaders in the background before it is ever shown, so nothing stalls mid-scroll.
-const probe = renderer && new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
-async function warm(obj) {
-  try {
-    const jobs = [renderer.compileAsync(obj, camera, scene)], tm = renderer.toneMapping;
-    renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(probe); jobs.push(renderer.compileAsync(obj, camera, scene)); renderer.setRenderTarget(null); renderer.toneMapping = tm;   // the pass seen through glass
-    await Promise.race([Promise.all(jobs), new Promise((ok) => setTimeout(ok, 6000))]);
-  } catch { /* it will compile when first drawn */ }
-}
-async function wake(s) {
-  if (s.state !== 'wait') return; s.state = 'loading';
-  try {
-    s.obj = await s.make(); Object.assign(s.obj, s.opt.props || {});
-    s.holder = new THREE.Group(); s.holder.add(s.obj.group); s.holder.visible = false; scene.add(s.holder);
-    if (s.obj.caustic) { s.blot = blot(); s.blot.visible = false; scene.add(s.blot); }   // coloured light that amber throws on the wall
-    await warm(s.holder);
-    s.state = 'ready'; s.opt.ready?.(s.obj); s.el.classList.add('live');
-  } catch (e) { s.state = 'failed'; console.error(e); }
+  makeSurfaces(); chooseQuality(renderer.getContext(), tall); quality = Math.min(devicePixelRatio || 1, Q.dpr); renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0, 0);
+  renderer.transmissionResolutionScale = Q.glass; if (Q.tier < 2) renderer.glassSamples = 0; scene.environment = voidEnv(renderer);
 }
 
-// ------------------------------------------------------------ titles as solid letters, laid out exactly over the HTML text
-const titles = []; let glyphs = null;
-const letterMat = new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: .42, envMapIntensity: .6 }), letterShade = glassShadow();
-function addTitle(el, hero) { titles.push({ el, hero, letters: [], born: 0 }); }
-if (renderer) { $$('#top .t3d').forEach((e) => addTitle(e, true)); $$('.big.t3d').forEach((e) => addTitle(e, false)); }
-function measure(t) {
-  if (!glyphs) return;
-  const box = t.el.getBoundingClientRect(), fs = parseFloat(getComputedStyle(t.el).fontSize), r = document.createRange(), walk = document.createTreeWalker(t.el, NodeFilter.SHOW_TEXT);
-  let n, i = 0;
-  while ((n = walk.nextNode())) for (let k = 0; k < n.data.length; k++) {
-    const ch = n.data[k]; if (!glyphs[ch]) continue;
-    r.setStart(n, k); r.setEnd(n, k + 1); const q = r.getBoundingClientRect(); if (!q.width) continue;
-    let L = t.letters[i];
-    if (!L) { const m = new THREE.Mesh(glyphs[ch], letterMat); m.castShadow = !phone; m.receiveShadow = true; m.customDepthMaterial = letterShade; m.visible = false; const g = new THREE.Group(); g.add(m); scene.add(g); L = t.letters[i] = { m, g, push: 0 }; }
-    L.x = q.left - box.left + q.width / 2; L.w = q.width; L.y = (q.top + q.bottom) / 2 - box.top + (1.09 - .705) * fs;   // baseline, from the font's own metrics
-    L.fs = fs; i++;
-  }
-  t.fs = fs;
+// ------------------------------------------------------------ beats: where each one starts and ends on the page
+const beats = $$('.beat').map((el, i) => ({ el, i, name: el.dataset.shot, len: i ? .85 : .62, sec: el.closest('section'), y0: 0, y1: 0 })), sections = $$('main > section'), now = { i: 0, e: 0, q: 0, y: 0, dir: 1, text: -1 };
+const LAST = beats.length - 1; for (const s of sections) { const n = beats.filter((b) => b.sec === s).reduce((a, b) => a + b.len, 0); s.style.setProperty('--n', n + (s.contains(beats[LAST].el) ? .45 : 0)); }
+function measure() {
+  tall = innerWidth < 860; let k = null, y = 0;
+  for (const b of beats) { if (b.sec !== k) { k = b.sec; y = k.offsetTop; } const px = k.offsetHeight / parseFloat(k.style.getPropertyValue('--n')); b.y0 = y; b.y1 = y += b.len * px; b.a = b.i ? b.y0 + (b.y1 - b.y0) * .32 : -1; b.z = b.i === LAST ? 1e9 : b.i ? b.y1 - (b.y1 - b.y0) * .32 : b.y0 + (b.y1 - b.y0) * .18; }
 }
-const LZ = phone ? -3.85 : -2.5;                                  // the letters stand just clear of the ramp
-function drawTitles(dt, now) {
-  const u = at(LZ), still = calm.matches;
-  for (const t of titles) {
-    const b = spot(t.el), on = b.bottom > -H * .15 && b.top < H * 1.1 && t.letters.length;
-    if (!on) { t.letters.forEach((l) => { l.m.visible = false; }); continue; }
-    if (t.hero && !t.born && booted) t.born = now;
-    t.age = (t.age || 0) + (t.born ? dt : 0); const age = t.age;
-    const rise = clamp((H * 1.0 - b.top) / (H * .5)), leave = clamp((H * .02 - b.bottom) / (H * .2) + 1);
-    t.letters.forEach((l, i) => {
-      // hero letters arrive on a clock, project letters are tied to the scroll; both one after another
-      const k = still ? 1 : t.hero ? (t.born ? smooth((age - .15 - i * .07) / .95) : 0) : smooth(rise * (1 + t.letters.length * .085) - i * .085);
-      const away = still ? 0 : smooth(leave * 1.5 - i * .05) * (t.hero ? 1 : .8);
-      const px = b.left + l.x, py = b.top + l.y, cap = l.fs * .36;
-      const dx = (ptr.x - px) / l.fs, dy = (ptr.y - (py - cap)) / l.fs, near = fine.matches && !still ? Math.exp(-(dx * dx + dy * dy) * 2.4) : 0;
-      l.push = damp(l.push, near, 9, dt);
-      l.g.position.set((px - W / 2) * u, -(py - cap - H / 2) * u, LZ + l.push * .5 - away * .6);
-      l.g.scale.setScalar(l.fs * u);
-      l.g.rotation.set((1 - k) * -1.75 + away * 1.1 + l.push * .28 * clamp(dy, -1, 1), l.push * .4 * clamp(dx, -1, 1), 0);
-      l.m.position.set(-l.w / l.fs / 2, -.36 - (1 - k) * .55, 0);
-      l.m.visible = k > .002 && away < .995;
-    });
-  }
+// Words that do not fit the screen are set a little smaller, never cut off.
+function fit() { if (root.classList.contains('flat')) return; for (const b of beats) { b.el.style.removeProperty('--z'); const kids = [...b.el.children].filter((c) => !c.matches('.count,#picker,.big') && c.offsetHeight); const cs = getComputedStyle(b.el), big = b.el.matches('.meet') ? $('.big', b.el).offsetHeight * (tall ? .5 : .62) : 0, room = innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - big, need = Math.max(...(tall ? [kids.reduce((a, c) => a + c.offsetHeight, 0) + (kids.length - 1) * parseFloat(cs.rowGap || 0)] : kids.map((c) => { const x = c.offsetLeft + c.offsetWidth / 2; return kids.reduce((a, q) => a + (q.offsetLeft < x && q.offsetLeft + q.offsetWidth > x ? q.offsetHeight + 6 : 0), 0); }))); if (need > room) b.el.style.setProperty('--z', Math.max(.7, room / need * .985).toFixed(3)); } }
+const shotOf = (i) => { const s = TOUR[beats[i].name]; return tall ? s.tall : s; }, bottomY = () => root.scrollHeight - innerHeight, middle = (b) => (b.i === 0 ? 0 : b.i === LAST ? bottomY() : (b.a + b.z) / 2);
+function place(y) { let i = 0; while (i < LAST && y > beats[i].z) i++; if (i && y < beats[i].a) { const p = beats[i - 1]; const e = clamp((y - p.z) / (beats[i].a - p.z)); return { i: i - 1, e, q: 1 - 2 * e }; } const b = beats[i], end = Math.min(b.z, bottomY()); return { i, e: 0, q: i ? clamp((y - b.a) / Math.max(1, end - b.a)) * 2 - 1 : clamp(y / b.z) }; }      // q: a slow drift from -1 to 1 while a scene holds, so the picture answers every turn of the wheel
+
+// ------------------------------------------------------------ words. Big project names live on their own layer behind the robot.
+const back = $('#back'), bigs = new Map();
+if (renderer) for (const b of beats) { const h = $('.meet>.big', b.sec); if (h && b.el.contains(h)) { const c = h.cloneNode(true); c.style.setProperty('--fs', b.sec.style.getPropertyValue('--fs')); if ($('i', h)) c.classList.add('two'); back.append(c); bigs.set(b.i, c); } }
+if (renderer && !calm.matches) for (const b of beats) {
+  const kids = [...b.el.children].filter((c) => !c.matches('.big,.count,#picker')).flatMap((c) => (c.matches('.copy,.intro,.brief,.play,.more,.job,.facts,.study,.kit') ? [...c.children].flatMap((q) => (q.matches('.pts,.ranks,dl,.list ol') ? [...q.children] : [q])) : c.matches('.bugs,#keys-list') ? [...c.children] : c.matches('.name') ? [] : [c])); kids.forEach((c, i) => { c.classList.add('in'); c.style.setProperty('--i', Math.min(i, 11)); });
+  $$('h2:not(.big)', b.el).forEach((h) => { h.setAttribute('aria-label', h.textContent); h.innerHTML = h.textContent.split(' ').map((w) => `<span class="wd" aria-hidden="true"><span>${w}</span></span>`).join(' '); });
 }
-// ------------------------------------------------------------ pointer, magnetic buttons
-const ptr = { x: innerWidth / 2, y: innerHeight * .4, nx: 0, ny: 0 };
-addEventListener('pointermove', (e) => { ptr.x = e.clientX; ptr.y = e.clientY; }, { passive: true });
+const nameEl = $('.name'); if (renderer && !calm.matches) { nameEl.setAttribute('aria-label', nameEl.textContent.replace(/\s+/g, ' ').trim()); let c = 0; $$('span', nameEl).forEach((s) => { s.setAttribute('aria-hidden', 'true'); s.innerHTML = [...s.textContent].map((ch) => (ch === ' ' ? ' ' : `<i class="ch" style="font-style:normal;--c:${c++};--rx:${(Math.random() - .5) * .9};--ry:${-Math.random() * 1.1};--rr:${(Math.random() - .5) * 80}">${ch}</i>`)).join(''); }); }
+const seen = new Set(), reelName = $('#reel-name'), reelAt = $('#reel-at span'), ringEl = $('#reel-at svg'), navs = $$('#links a'), pill = $('#links i');
+const CHAPTER = { top: 'Opening', cell: 'The agent', how: 'How I work', match: 'What are you hiring for?', work: 'Projects', findings: 'Findings', experience: 'Experience', keys: 'Certifications', results: 'Results', tools: 'Tools', contact: 'Contact' }, OWNER = { findings: 'findings', experience: 'experience', keys: 'keys', results: 'keys', tools: 'keys', contact: 'contact', work: 'work' };
+function showText(i) {                                               // -1: nobody is speaking, the camera is on the move
+  if (i === now.text) return; now.text = i; root.style.setProperty('--dir', now.dir);
+  beats.forEach((b) => b.el.classList.toggle('on', b.i === i)); if (i < 0) return;
+  const b = beats[i], id = b.sec.id, own = b.sec.matches('.project') ? 'work' : OWNER[id]; root.dataset.at = b.name;
+  if (!calm.matches) $$('.wd>span', b.el).forEach(decode); if (!seen.has(i)) { seen.add(i); $$('[data-count]', b.el).forEach(count); }
+  reelName.textContent = b.sec.matches('.project') ? $('.big', b.sec).textContent.replace(/(.)(assistant)/, '$1 $2') : CHAPTER[id]; reelAt.textContent = i + 1; ringEl.style.setProperty('--p', (i + 1) / beats.length);
+  let hit = null; navs.forEach((a) => { const on = a.hash === '#' + own; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); if (on) hit = a; }); pill.style.opacity = hit ? 1 : 0; if (hit) { pill.style.width = hit.offsetWidth + 'px'; pill.style.transform = `translateX(${hit.offsetLeft}px)`; }
+}
+// Tabbing into a scene that is not on screen brings it there.
+document.addEventListener('focusin', (e) => { const b = beats.find((q) => q.el.contains(e.target)); if (b && renderer && b.i !== now.text && !root.classList.contains('flat')) toBeat(b.i); });
+
+// ------------------------------------------------------------ scrolling. With a mouse the page is moved here, once per drawn frame, so words and picture stay together.
+const glide = { on: false, y: 0, to: 0, k: 11, from: 0, t: 0, len: 0 }; let stir = performance.now(), poked = 0, touching = false, busy = 0;
+for (const k of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove', 'scroll']) addEventListener(k, () => { stir = performance.now(); if (k !== 'pointermove' && !glide.on) poked = stir; }, { passive: true });
+addEventListener('touchstart', () => { touching = true; glide.on = false; }, { passive: true }); for (const k of ['touchend', 'touchcancel']) addEventListener(k, () => { touching = false; poked = performance.now(); }, { passive: true });
+const typing = (e) => e.target.closest?.('input,textarea,select,dialog,#chat');
+function goTo(y, len) { y = clamp(y, 0, bottomY()); if (calm.matches || !renderer || root.classList.contains('flat')) return scrollTo(0, y); Object.assign(glide, { on: true, from: scrollY, to: y, y: scrollY, t: 0, len: len ?? clamp(.9 + Math.abs(y - scrollY) / 7000, .9, 2.4) }); }
+function toBeat(n) { const b = typeof n === 'number' ? beats[clamp(n, 0, LAST)] : beats.find((q) => q.name === n); if (!b) return; if (root.classList.contains('flat')) return b.el.scrollIntoView(); goTo(middle(b)); }
+function travel(el) { const b = beats.find((q) => q.sec === el || q.el === el || el.contains(q.el) || q.el.contains(el)); b ? toBeat(b.i) : el.scrollIntoView(); }
+const step = (d) => { const at = glide.on && glide.len ? place(glide.to).i : now.e > .5 ? now.i + 1 : now.i; toBeat(at + d); };
+if (renderer) {
+  addEventListener('wheel', (e) => { if (!fine.matches || calm.matches || e.ctrlKey || e.metaKey || e.defaultPrevented || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.target.closest?.('dialog,#log')) return; e.preventDefault(); lightsOn(); if (chat.open) chat.hide(); const d = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1); poked = performance.now(); if (!glide.on || glide.len) { glide.on = true; glide.len = 0; glide.y = glide.to = scrollY; } glide.k = Math.abs(d) < 50 ? 22 : 11; glide.to = clamp(glide.to + d, 0, bottomY()); }, { passive: false });
+  addEventListener('keydown', (e) => { if (typing(e) || game.on || e.ctrlKey || e.metaKey || e.altKey) return; const d = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[e.key] || (e.key === ' ' && !e.target.closest('button,a') ? (e.shiftKey ? -1 : 1) : 0); if (d) { e.preventDefault(); lightsOn(); chat.hide(); step(d); } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); toBeat(e.key === 'Home' ? 0 : LAST); } });
+  addEventListener('pointerdown', () => { if (glide.on && !glide.len) glide.on = false; });
+}
+addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="#"]'); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return; const el = document.getElementById(a.hash.slice(1)); if (!el) return; e.preventDefault(); lightsOn(); chat.hide(); travel(el); try { history.pushState(null, '', a.hash); } catch { /* sandboxed */ } });
+$('#prev').addEventListener('click', () => step(-1)); $('#next').addEventListener('click', () => step(1));
+function glideStep(dt) {
+  if (!glide.on) { // left between two scenes: carry on to the next one, or fall back
+    if (booted && !calm.matches && now.e > 0 && !touching && performance.now() - poked > (fine.matches ? 120 : 240) && !document.querySelector('dialog[open]')) { const on = now.dir > 0 ? now.e > .10 : now.e > .90, a = beats[now.i], b = beats[now.i + 1], y = on ? (b.z > 1e8 ? bottomY() : b.a + (b.z - b.a) * .5) : a.i ? a.z - (a.z - a.a) * .5 : 0; goTo(y, clamp(.45 + Math.abs(y - scrollY) / H * 1.5, .5, 1.5)); }
+    return;
+  }
+  dt = Math.min(dt, glide.len ? .25 : .05); if (Math.abs(scrollY - glide.y) > 3) { glide.on = false; return; }      // someone else moved the page, so let them
+  if (glide.len) { glide.t += dt / glide.len; const k = clamp(glide.t); glide.y = mix(glide.from, glide.to, k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2); if (k >= 1) glide.on = false; } else { glide.y = damp(glide.y, glide.to, glide.k, dt); if (Math.abs(glide.to - glide.y) < .6) { glide.y = glide.to; glide.on = false; } }
+  scrollTo({ top: glide.y, behavior: 'instant' }); stir = performance.now();
+}
+
+// ------------------------------------------------------------ pointer
+const ptr = { px: innerWidth / 2, py: innerHeight * .4, x: 0, y: 0, nx: 0, ny: 0 };
+for (const k of ['pointermove', 'pointerdown']) addEventListener(k, (e) => { ptr.px = e.clientX; ptr.py = e.clientY; if (night) { const r = $('.secret').getBoundingClientRect(); root.style.setProperty('--mx', (e.clientX - r.left) + 'px'); root.style.setProperty('--my', (e.clientY - r.top) + 'px'); } }, { passive: true });
 $$('button,.btn').forEach((b) => b.addEventListener('pointerenter', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--x', e.clientX - r.left + 'px'); b.style.setProperty('--y', e.clientY - r.top + 'px'); }));
 $$('[data-magnet]').forEach((b) => {
   b.addEventListener('pointermove', (e) => { if (!fine.matches || calm.matches) return; const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .22}px,${(e.clientY - r.top - r.height / 2) * .34}px)`; });
   b.addEventListener('pointerleave', () => { b.style.transform = ''; });
 });
-
-// ------------------------------------------------------------ the lock: hero, method and contact share one object
-const heroSpot = $('#lock-hero'), howSpot = $('#lock-how'), endSpot = $('#lock-end'), steps = $$('.step');
-let heroTurn = 0;
-const lockStage = stage(heroSpot, O.lock, { onTap: () => turnBtn.click() });
-const turnBtn = $('#turn');
-turnBtn.addEventListener('click', () => { heroTurn = heroTurn ? 0 : 1; turnBtn.textContent = heroTurn ? 'Lock it again' : 'Turn the key'; tick(heroTurn); });
-const mix = (a, b, k) => a + (b - a) * k;
-function lockRect() {
-  const a = spot(heroSpot), b = spot(howSpot), c = spot(endSpot), st = lockStage.obj?.state;
-  if (c.top < H * 1.15) {
-    if (st) { const k = clamp((H * 1.05 - c.top) / (H * .75)); st.burstTo = 1 - smooth(k * 1.5); st.slideTo = 3.4 * (1 - smooth((k - .4) / .5)); st.turnTo = k > .93 ? 1 : 0; st.spin = 0; st.roam = 1; }
-    return c;
-  }
-  const how = howSpot.parentElement, stuck = howSpot.offsetTop, k = smooth(clamp((H - b.top) / Math.max(1, H - stuck)));
-  if (st) {
-    if (k < .25) { const intro = st.age < 1.5 && !calm.matches; st.burstTo = intro ? 1 : 0; st.slideTo = st.age < 2.5 && !calm.matches ? 5.4 : 0; st.turnTo = st.age > 4.2 || calm.matches ? heroTurn : 0; st.spin = 0; st.roam = 0; }
-    else {
-      const f = steps.reduce((n, e) => { const r = spot(e); return n + clamp((H * .75 - r.top) / r.height); }, 0);   // 0 to 4 through the steps
-      st.burstTo = 1 - smooth((f - .75) / .75); st.slideTo = 2.9 * (1 - smooth((f - 1.45) / .75)); st.turnTo = f > 3.2 ? 1 : 0; st.roam = phone ? 1.9 : 1;
-      st.spin = -.75 * Math.sin(clamp(f / 4) * Math.PI * 2) * .6;
-    }
-  }
-  return { left: mix(a.left, b.left, k), top: mix(a.top, b.top, k), width: mix(a.width, b.width, k), height: mix(a.height, b.height, k), bottom: mix(a.top + a.height, b.top + b.height, k) };
-}
-
 // ------------------------------------------------------------ sound, only after a press
 let ac;
 const audio = () => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch { ac = null; } return ac; };
 function blip(f, wait, len, g = .12, type = 'sine') { if (!ac) return; const t = ac.currentTime + wait, o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len); }
 const tick = (on) => { if (!audio()) return; blip(2100, 0, .03, .08, 'square'); blip(on ? 900 : 700, .09, .05, .1, 'triangle'); };
+// Rubble, motors, and a voice made from a buzz pushed through the resonances of a horn.
+let hiss; const noise = (len, at = 0) => { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ac.createBufferSource(); n.buffer = hiss; n.loop = true; n.start(ac.currentTime + at); n.stop(ac.currentTime + at + len); return n; };
+const swell = (peak, up, len, at = 0) => { const v = ac.createGain(), t = ac.currentTime + at; v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(peak, t + up); v.gain.exponentialRampToValueAtTime(.0001, t + len); return v; }, tuned = (type, f, q) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+function crash() { if (!ac) return; noise(1.6).connect(tuned('lowpass', 420, .7)).connect(swell(.55, .008, 1.5)).connect(ac.destination); noise(.5).connect(tuned('bandpass', 1900, .8)).connect(swell(.2, .004, .4)).connect(ac.destination); blip(46, 0, .9, .4); for (let i = 0; i < 12; i++) blip(300 + Math.random() * 900, .25 + Math.random() * 1.1, .05, .02, 'triangle'); }
+function roar(len) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), o2 = ac.createOscillator(), out = swell(.16, .09, len), mix = ac.createGain(); o.type = o2.type = 'sawtooth'; o.frequency.setValueAtTime(128, t); o.frequency.linearRampToValueAtTime(171, t + len * .3); o.frequency.linearRampToValueAtTime(92, t + len); o2.frequency.setValueAtTime(131.5, t); o2.frequency.linearRampToValueAtTime(162, t + len * .35); o2.frequency.linearRampToValueAtTime(71, t + len); const w = ac.createOscillator(), wg = ac.createGain(); w.frequency.value = 27; wg.gain.value = 22; w.connect(wg); wg.connect(o.frequency); wg.connect(o2.frequency); o.connect(mix); o2.connect(mix); noise(len).connect(tuned('bandpass', 1500, .6)).connect(mix); for (const [f, q, g] of [[780, 7, 1], [1260, 9, .7], [2700, 9, .4]]) { const v = ac.createGain(); v.gain.value = g; mix.connect(tuned('bandpass', f, q)).connect(v).connect(out); } out.connect(ac.destination); for (const x of [o, o2, w]) { x.start(t); x.stop(t + len); } }
+function servo(far) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), v = swell(.02 + Math.min(.03, far * .05), .015, .16 + far * .12); o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.linearRampToValueAtTime(310 + far * 160, t + .07); o.frequency.linearRampToValueAtTime(190, t + .16 + far * .1); o.connect(tuned('bandpass', 1400, 2)).connect(v).connect(ac.destination); o.start(t); o.stop(t + .4); blip(2400, .12 + far * .1, .02, .012, 'square'); }
 const bell = () => { if (!audio()) return; for (const s of [0, 1.2]) for (let i = 0; i < 17; i++) blip(i % 2 ? 1180 : 1480, s + i * .05, .16, .045); };
+const clang = (i) => { blip(96 + i * 9, 0, .5, .16, 'triangle'); blip(1240 + i * 90, 0, .16, .025); blip(2870 + i * 140, .005, .3, .014); film?.hit(.5); film?.jolt(.8); };
+const shatter = () => { if (!ac) return; crash(); for (let i = 0; i < 26; i++) blip(2200 + Math.random() * 5200, Math.random() * .9, .12 + Math.random() * .2, .02); };
 
-// ------------------------------------------------------------ project index: scrolling turns the spiral
-const work = $('#work'), picks = $$('#work li'), spiralStage = stage($('#spiral'), O.spiral, { onTap: () => { location.hash = $('a', picks[Math.round(turnAt())]).hash; } });
-const turnAt = () => { const r = spot(work); return clamp(-r.top / Math.max(1, r.height - H)) * 7; };
-let picked = -1;
-function turnSpiral() {
-  const f = turnAt(), i = Math.round(f); if (spiralStage?.obj) spiralStage.obj.at = f;
-  if (i !== picked) { picked = i; picks.forEach((li, k) => li.classList.toggle('on', k === i)); }
+// ------------------------------------------------------------ its voice, and the talk you can have with it
+const voice = makeVoice(audio), speaker = $('#speaker'), face = { ...MOOD.cold }; let talkK = 0, saidAt = -1, stale = false;
+voice.onchange = (on) => { speaker.setAttribute('aria-pressed', on); $('span', speaker).textContent = speaker.title = on ? 'Voice on' : 'Voice off'; root.classList.toggle('voiced', on); stale = true; if (on && booted && !intro.on && !cine.on && !chat.open && now.text >= 0) voice.scene(beats[now.text].name); };
+speaker.addEventListener('click', () => voice.set(!voice.on));
+const chat = makeChat({ voice, lightsOn: () => lightsOn(), toBeat: (n) => toBeat(n), film: () => film }); chat.lines(LINES);
+// ------------------------------------------------------------ things it holds
+const things = {}, order = [];
+function thing(name, make, opt = {}) { const s = { name, make, opt, obj: null, yaw: 0, vyaw: 0, state: 'wait', a: 0, el: { addEventListener() {} } }; things[name] = s; order.push(s); return s; }
+async function warm(obj) { try { const jobs = [renderer.compileAsync(obj, camera, scene)], tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(probe); jobs.push(renderer.compileAsync(obj, camera, scene)); renderer.setRenderTarget(null); renderer.toneMapping = tm; await Promise.race([Promise.all(jobs), new Promise((ok) => setTimeout(ok, 6000))]); } catch { /* it will compile when first drawn */ } }
+const probe = renderer && new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+async function wake(s) { if (s.state !== 'wait') return; s.state = 'loading'; try { s.obj = await s.make(); Object.assign(s.obj, s.opt.props || {}); s.holder = new THREE.Group(); s.spin = new THREE.Group(); s.spin.add(s.obj.group); s.holder.add(s.spin); s.holder.visible = false; s.obj.group.traverse((o) => { o.castShadow = o.receiveShadow = false; }); scene.add(s.holder); await warm(s.holder); s.state = 'ready'; s.opt.ready?.(s.obj); } catch (e) { s.state = 'failed'; console.error(e); } }
+
+const lockStage = thing('lock', O.lock, { onTap: () => turnBtn.click() }), turnBtn = $('#turn'); let heroTurn = 0, zoom = 0;
+function turned(v) { heroTurn = v; turnBtn.textContent = v ? 'Lock it again' : 'Turn the key'; }
+turnBtn.addEventListener('click', () => { turned(heroTurn ? 0 : 1); audio(); tick(heroTurn); });
+const NOTES = [74, 77, 81, 84, 88, 91].map((n) => 440 * 2 ** ((n - 69) / 12)), chime = (f, wait = 0, g = .09) => { blip(f, wait, .9, g); blip(f * 2.76, wait, .22, g * .25); };
+const picker = $('#picker'), pickSay = $('#pick-say'), pickTime = $('#pick-time'), pickSet = $('#pick-set'), pickAgain = $('#pick-again'), pickCopy = $('#pick-copy');
+const best = (v) => { try { if (v) localStorage.setItem('lock-best', v); return +localStorage.getItem('lock-best') || 0; } catch { return 0; } };
+const game = { on: false, won: false, i: 0, t0: 0, miss: 0, ph: 0, wait: 0, time: 0 };
+function startGame() {
+  const st = lockStage?.obj?.state; if (!st) return; lightsOn(); audio(); toBeat('lock');
+  Object.assign(game, { on: true, won: false, i: 0, t0: performance.now(), miss: 0, ph: -1.2, wait: .9 }); st.game = { i: 0, y: .28, set: [] };
+  root.classList.add('picking'); picker.hidden = false; pickSet.hidden = false; pickAgain.hidden = pickCopy.hidden = true;
+  pickSay.textContent = fine.matches ? 'Press Space when the glowing pin reaches the line.' : 'Tap when the glowing pin reaches the line.'; pickSet.focus({ preventScroll: true });
 }
-
-// ------------------------------------------------------------ projects
-const by = (id) => $(`#${id} .stage`), say = (id, text) => { $(`#${id} .said`).textContent = text; };
+function stopGame() { if (!game.on) return; game.on = false; const st = lockStage?.obj?.state; if (st) { st.game = null; st.slide = 5.4; } root.classList.remove('picking'); picker.hidden = true; turned(game.won ? 1 : 0); }
+function setPin() {
+  const st = lockStage?.obj?.state, g = st?.game; if (!game.on || game.won || !g || game.wait > 0) return;
+  const off = g.y - .7;
+  if (Math.abs(off) > .115) { game.miss++; game.wait = .35; game.ph = -1.2; blip(150, 0, .16, .16, 'triangle'); pickSay.textContent = off < 0 ? 'Too low. Try that pin again.' : 'Too high. Try that pin again.'; return; }
+  g.set[g.i] = true; chime(NOTES[g.i]); blip(2300, 0, .03, .06, 'square'); g.i++; game.i++; game.wait = .28; game.ph = -1.2;
+  if (g.i < 6) { pickSay.textContent = `${g.i} of 6 set.`; return; }
+  game.won = true; game.time = (performance.now() - game.t0) / 1000; const was = best(), rec = !was || game.time < was; if (rec) best(game.time.toFixed(1));
+  tick(1); NOTES.forEach((f, i) => chime(f, .25 + i * .06, .06)); pickSet.hidden = true; pickAgain.hidden = pickCopy.hidden = false;
+  const m = game.miss === 0 ? 'no misses' : game.miss === 1 ? '1 miss' : `${game.miss} misses`;
+  pickSay.textContent = `Open in ${game.time.toFixed(1)} seconds, ${m}. ${rec ? (was ? 'Your best yet.' : 'That is your time to beat.') : `Your best is ${was} seconds.`}`; pickTime.textContent = game.time.toFixed(1); more.found?.('lock'); pickAgain.focus({ preventScroll: true });
+}
+function playGame(dt) {
+  const g = lockStage?.obj?.state.game; if (!game.on || !g) return;
+  if (performance.now() - game.t0 > 1500 && beats[now.i].name !== 'lock') return stopGame();
+  if (game.won) return;
+  pickTime.textContent = ((performance.now() - game.t0) / 1000).toFixed(1);
+  game.wait = Math.max(0, game.wait - dt); if (!game.wait) game.ph += dt * Math.PI * 2 / (2.5 - .15 * g.i); g.y = .63 + .35 * Math.sin(game.ph);
+}
+if (lockStage) {
+  $('#pick').addEventListener('click', startGame); pickAgain.addEventListener('click', startGame); $('#pick-stop').addEventListener('click', () => { stopGame(); $('#pick').focus({ preventScroll: true }); });
+  addEventListener('pointerdown', (e) => { if (game.on && !game.won && !e.target.closest('header,dialog,#dock,#picker,#pick')) { e.preventDefault(); setPin(); } });
+  addEventListener('keydown', (e) => { if (!game.on || document.querySelector('dialog[open]')) return; if (e.key === 'Escape') return stopGame(); if ((e.key === ' ' || e.key === 'Enter') && !game.won && !e.target.closest?.('#pick-stop,#pick-copy,header,#dock')) { e.preventDefault(); if (!e.repeat) setPin(); } });
+  pickCopy.addEventListener('click', async () => { const t = `I picked Veera Siva Abhishek's glass lock in ${game.time.toFixed(1)} seconds. Can you beat that? ${location.origin + location.pathname}`; try { await navigator.clipboard.writeText(t); pickCopy.textContent = 'Copied'; } catch { pickCopy.textContent = 'Copy failed'; } setTimeout(() => { pickCopy.textContent = 'Copy my time'; }, 1800); });
+}
+// ------------------------------------------------------------ the eight projects, and what each one does when you press it
+const THING = { neuroqueue: 'brain', redline: 'phone', assistant: 'envelope', pocketful: 'coin', ghost: 'ghost', virus: 'virus', cyberlock: 'padlock' }, say = (id, text) => { $(`#${id} .said`).textContent = text; };
+let askGate;
 { // AstraGate
-  const s = stage(by('astragate'), O.gate), box = $('#astragate .ask'), judge = $('#astragate .judge');
+  const s = thing('gate', O.gate, { demo: (o) => { if (!busy) o.send('allow'); } }), box = $('#astragate .ask'), judge = $('#astragate .judge');
   const lines = { allow: 'Allowed. A rule covers this request, so the gate opens.', hold: 'Held. This one waits until a person decides.', block: 'Blocked. A rule forbids sending customer data outside.', none: 'Blocked. No rule mentions this tool, and no rule means no.' };
   let busy = false;
-  box.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-req]'); if (!b || busy) return;
-    const r = b.dataset.req; $$('[data-req]', box).forEach((x) => x.setAttribute('aria-pressed', x === b)); judge.hidden = true;
-    const show = () => { say('astragate', lines[r]); if (r === 'hold') judge.hidden = false; busy = false; };
+  const ask = (r, b, line) => {
+    if (busy) return; $$('[data-req]', box).forEach((x) => x.setAttribute('aria-pressed', x === b)); judge.hidden = true;
+    const show = () => { say('astragate', line || lines[r]); if (r === 'hold') judge.hidden = false; busy = false; };
     if (!s?.obj) return show();
     busy = true; say('astragate', 'Checking the request…'); s.obj.send(r === 'none' ? 'block' : r, show);
-  });
+  };
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-req]'); if (b) ask(b.dataset.req, b); });
+  askGate = ask;
   judge.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const ok = b.value === 'yes'; judge.hidden = true;
     const show = () => say('astragate', ok ? 'Approved by a person. The gate opens, and the decision is logged.' : 'Refused by a person. The gate stays shut.');
@@ -206,63 +184,55 @@ const by = (id) => $(`#${id} .stage`), say = (id, text) => { $(`#${id} .said`).t
 const toggle = (id, make, prop, on, off, said, extra = {}) => {
   const b = $(`#${id} .act`); let v = false;
   const go = () => { v = !v; if (s?.obj) { s.obj[prop] = v; if (v) extra.go?.(s.obj); } b.textContent = v ? off : on; say(id, v ? said : ''); extra.sound?.(v); };
-  const s = stage(by(id), make, { onTap: go }); b.addEventListener('click', go); return s;
+  const s = thing(THING[id], make, { beat: id, onTap: go, demo: extra.demo || ((o) => { o[prop] = true; setTimeout(() => { if (!v) o[prop] = false; }, 1900); }) }); b.addEventListener('click', go); return s;
 };
 const poke = (id, make, fn, said, sound) => {
   const b = $(`#${id} .act`); let n = 0;
-  const go = () => { s?.obj?.[fn](); say(id, said[n++ % said.length]); sound?.(); };
-  const s = stage(by(id), make, { onTap: go }); b.addEventListener('click', go); return s;
+  const go = () => { s?.obj?.[fn](); const dark = night && more.inTheDark?.(id); say(id, dark || said[n++ % said.length]); sound?.(); };
+  const s = thing(THING[id], make, { beat: id, onTap: go, demo: (o) => o[fn]() }); b.addEventListener('click', go); return s;
 };
 toggle('neuroqueue', O.brain, 'open', 'Fan out the slices', 'Put it back together', 'The slices with the marked patch lift out first, the way an urgent scan jumps the queue.');
 poke('redline', O.phone, 'ring', ['Helpdesk here. We need to reset your password. Hang up?', 'Fraud department calling. Please read out your code. Hang up?', 'It is the director’s office, and it is urgent. Hang up?'], bell);
 toggle('assistant', O.envelope, 'sealed', 'Approve the email', 'Take it back', 'Approved by a person, so it can be sent.', { sound: tick });
 poke('pocketful', O.coin, 'hit', ['Still in one piece.', 'Not a scratch.', 'Try again. The breaker agent did.'], () => { if (audio()) { blip(1900, .42, .9, .07); blip(2850, .42, .6, .04); } });
 poke('ghost', O.ghost, 'boo', ['Boo.', 'It only haunts systems it has permission to test.', 'Boo, again.']);
-poke('virus', O.virus, 'talk', ['Listening…', 'A good microphone never makes up an answer.', 'Listening…']);
-toggle('cyberlock', O.padlock, 'open', 'Click the phishing link', 'Take the training', 'Hooked. In CyberLock the admin sees the click and assigns training straight away.', { go: (o) => o.tug(), sound: tick });
+poke('virus', O.virus, 'talk', ['Listening…', 'A good microphone never makes up an answer.', 'Listening…'], () => film?.say(1.8));
+toggle('cyberlock', O.padlock, 'open', 'Click the phishing link', 'Take the training', 'Hooked. In CyberLock the admin sees the click and assigns training straight away.', { go: (o) => o.tug(), sound: tick, demo: (o) => o.tug() });
+// ------------------------------------------------------------ the index: point at a name and that thing appears in its hand
+const picks = $$('#work li'), PICKS = ['gate', 'brain', 'phone', 'envelope', 'coin', 'ghost', 'virus', 'padlock']; let picked = 0, auto = 0;
+const choosePick = (i) => { picked = i; picks.forEach((li, k) => li.classList.toggle('on', k === i)); }; choosePick(0);
+picks.forEach((li, i) => { li.addEventListener('pointerenter', () => { choosePick(i); auto = -6; }); $('a', li).addEventListener('focus', () => { choosePick(i); auto = -6; }); });
 
-// ------------------------------------------------------------ findings, experience, certificates, tools
-['scarab', 'stag', 'long'].forEach((k, n) => {
-  const li = $(`[data-bug=${k}]`), s = stage($('.stage', li), () => O.beetle(k, n)), on = (v) => () => { if (s?.obj) s.obj.hover = v; };
-  li.addEventListener('pointerenter', on(true)); li.addEventListener('pointerleave', on(false));
-});
-const dialStage = stage($('#dial'), O.dial), jobs = $$('[data-month]');
-function turnDial() {
-  if (!dialStage?.obj) return;
-  let best = jobs[0], d = 1e9;
-  for (const j of jobs) { const r = spot(j), k = Math.abs(r.top + r.height / 2 - H * .5); if (k < d) { d = k; best = j; } }
-  dialStage.obj.month = +best.dataset.month;
-}
+// ------------------------------------------------------------ findings, experience, certificates
+const bugEls = $$('.bugs li'); let bug = 0, bugAuto = 0; ['scarab', 'stag', 'long'].forEach((k, n) => thing('amber' + n, async () => { const o = await O.beetle(k, n); o.group.traverse((m) => { if (m.material?.transmission > 0) { m.material = m.material.clone(); m.material.emissive.set(0xff5206); m.material.emissiveIntensity = .08; } }); return o; }, { demo: (o) => { o.hover = true; } }));
+const chooseBug = (i) => { bug = i; bugEls.forEach((li, k) => li.classList.toggle('on', k === i)); }; chooseBug(0);
+bugEls.forEach((li, i) => { for (const k of ['pointerenter', 'focus', 'click']) li.addEventListener(k, () => { chooseBug(i); bugAuto = -9; }); });
+const jobs = $$('[data-month]'); thing('dial', O.dial);
 {
-  const rows = $$('#keys-list li'), shapes = ['shield', 'hexa', 'round', 'square', 'clover', 'tri', 'oval', 'ring', 'round', 'hexa'];
-  let pick = 0, acc = 0;
-  const choose = (i) => { pick = (i + rows.length) % rows.length; rows.forEach((r, k) => { r.classList.toggle('on', k === pick); $('button', r).setAttribute('aria-pressed', k === pick); }); $('#picked').textContent = $('button', rows[pick]).textContent; if (s?.obj) s.obj.pick = pick; };
-  const s = stage($('#ring'), () => O.keyring(rows.map((_, i) => ({ shape: shapes[i], dark: i % 2 }))), { onDrag: (d) => { acc += d; if (Math.abs(acc) > 46) { choose(pick - Math.sign(acc)); acc = 0; } }, onTap: () => choose(pick + 1) });
-  rows.forEach((r, i) => { $('button', r).addEventListener('click', () => choose(i)); if (fine.matches) r.addEventListener('pointerenter', () => choose(i)); });
-  choose(0);
+  const rows = $$('#keys-list li'), shapes = ['shield', 'hexa', 'round', 'square', 'clover', 'tri', 'oval', 'ring', 'round', 'hexa']; let pick = 0, acc = 0;
+  const choose = (i) => { pick = (i + rows.length) % rows.length; rows.forEach((r, k) => { r.classList.toggle('on', k === pick); $('button', r).setAttribute('aria-pressed', k === pick); }); if (s?.obj) s.obj.pick = pick; };
+  const s = thing('ring', () => O.keyring(rows.map((_, i) => ({ shape: shapes[i], dark: i % 2 }))), { onDrag: (d) => { acc += d; if (Math.abs(acc) > 46) { choose(pick - Math.sign(acc)); acc = 0; } }, onTap: () => choose(pick + 1), demo: (o) => { [5, 2, 0].forEach((k, i) => setTimeout(() => { if (pick === 0) o.pick = k; }, i * 380)); } });
+  rows.forEach((r, i) => { $('button', r).addEventListener('click', () => choose(i)); if (fine.matches) r.addEventListener('pointerenter', () => choose(i)); }); choose(0);
 }
-stage($('#tray'), () => O.tray(phone ? 7 : 17, 4), { cover: true });
 
-// ------------------------------------------------------------ staggered reveal of everything still below the fold
-if (!calm.matches && 'IntersectionObserver' in window) {
-  const seen = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; seen.unobserve(e.target); e.target.classList.remove('wait'); $$('.rv', e.target).concat(e.target.classList.contains('rv') ? e.target : []).forEach((x) => x.classList.add('in')); $$('[data-count]', e.target).forEach(count); }), { rootMargin: '0px 0px -12% 0px' });
-  const below = (el) => el.getBoundingClientRect().top > innerHeight * .9;
-  $$('h2:not(.t3d)').filter(below).forEach((h) => {
-    h.setAttribute('aria-label', h.textContent);
-    h.innerHTML = h.textContent.split(' ').map((w, i) => `<span class="wd" aria-hidden="true"><span style="--i:${i}">${w}</span></span>`).join(' ');
-    h.classList.add('wait'); seen.observe(h);
-  });
-  $$('[data-stagger]').filter(below).forEach((box) => {
-    const kids = [...box.children].flatMap((c) => (/^(UL|OL|DL)$/.test(c.tagName) && !c.matches('.bars') ? [...c.children] : c.matches('.side') ? [...c.children] : [c]));
-    kids.forEach((c, i) => { c.classList.add('rv'); c.style.setProperty('--i', i); }); seen.observe(box);
-  });
+// ------------------------------------------------------------ press or drag on the picture itself
+const grab = { on: false, x: 0, moved: 0, s: null }, mainThing = () => { const n = Object.keys(shotOf(now.i).things)[0]; return n === 'pick' ? null : n === 'amber0' ? things['amber' + bug] : things[n]; };
+addEventListener('pointerdown', (e) => { if (!booted || game.on || e.pointerType === 'touch' || e.target.closest('a,button,input,label,dialog,header,li,nav')) return; grab.s = now.e < .05 ? mainThing() : null; grab.on = true; grab.x = e.clientX; grab.moved = 0; });
+addEventListener('pointermove', (e) => { if (!grab.on) return; const d = e.clientX - grab.x; grab.x = e.clientX; grab.moved += Math.abs(d); if (grab.s) { grab.s.vyaw = d * .7; grab.s.yaw += d * .011; grab.s.opt.onDrag?.(d); } });
+addEventListener('pointerup', () => { if (!grab.on) return; grab.on = false; if (grab.moved < 6) { grab.s ? grab.s.opt.onTap?.() : film?.jolt(1); } });
+
+// ------------------------------------------------------------ words that arrive scrambled, and numbers that count
+const SOUP = '01#%&?/<>=+*xXkKzZ47';
+function decode(el, i) {
+  const word = el.dataset.word ||= el.textContent, box = el.parentNode, t0 = performance.now() + i * 70, len = 420 + word.length * 45; box.style.width = box.getBoundingClientRect().width + 'px'; el.style.whiteSpace = 'nowrap'; let last = 0;
+  const step = (t) => { const k = clamp((t - t0) / len), done = Math.floor(k * (word.length + .99)); if (k >= 1) { el.textContent = word; box.style.width = ''; return; } if (t - last > 38) { last = t; el.textContent = word.slice(0, done) + [...word.slice(done)].map(() => SOUP[Math.random() * SOUP.length | 0]).join(''); } requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 function count(el) {
   const text = el.textContent, to = parseFloat(text), dp = (text.split('.')[1] || '').replace(/\D/g, '').length, tail = text.replace(/[\d.]/g, ''), t0 = performance.now();
   const step = (t) => { const k = clamp((t - t0) / 1300), e = 1 - (1 - k) ** 4; el.textContent = k < 1 ? (to * e).toFixed(dp) + tail : text; if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-
 // ------------------------------------------------------------ page chrome
 $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
   const was = b.dataset.was ||= b.textContent;
@@ -270,95 +240,79 @@ $$('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
   setTimeout(() => { b.textContent = was; }, 1800);
 }));
 const menu = $('#menu'), links = $('#links'), shut = () => { links.classList.remove('open'); menu.setAttribute('aria-expanded', false); };
-menu.addEventListener('click', () => menu.setAttribute('aria-expanded', links.classList.toggle('open')));
-links.addEventListener('click', (e) => { if (e.target.closest('a')) shut(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey) $('#cols').classList.toggle('on'); });
+menu.addEventListener('click', () => menu.setAttribute('aria-expanded', links.classList.toggle('open'))); links.addEventListener('click', (e) => { if (e.target.closest('a')) shut(); }); addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
+function setNight(v) { lightsOn(); night = v; root.classList.toggle('night', v); if (audio()) { blip(v ? 420 : 640, 0, .05, .12, 'square'); blip(v ? 300 : 900, .05, .04, .07, 'triangle'); } }
 
-const sections = $$('main > section'), rail = $('#rail'), railLinks = $$('#rail a'), projects = $$('.project'), pill = $('#links i'), navs = $$('#links a');
-const owner = { top: '', how: '', work: 'work', findings: 'findings', experience: 'experience', keys: 'keys', results: 'keys', tools: 'keys', contact: 'contact' };
-let tone = 0, here = null;
-function chrome() {
-  let cur = sections[0];
-  for (const s of sections) if (spot(s).top < H * .55) cur = s;
-  if (cur === here) return;
-  here = cur; root.dataset.tone = cur.dataset.tone;
-  const n = projects.indexOf(cur), id = n >= 0 ? 'work' : owner[cur.id];
-  rail.classList.toggle('on', n >= 0);
-  railLinks.forEach((a, i) => { a.classList.toggle('set', n >= 0 && i <= n); if (i === n) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-  let hit = null; navs.forEach((a) => { const on = a.hash === '#' + id; a.classList.toggle('on', on); if (on) hit = a; });
-  pill.style.opacity = hit ? 1 : 0; if (hit) { pill.style.width = hit.offsetWidth + 'px'; pill.style.transform = `translateX(${hit.offsetLeft}px)`; }
+// ------------------------------------------------------------ the opening: it breaks your screen from the inside
+const P = new THREE.Vector3(), intro = { on: !!renderer && !calm.matches && (!location.hash || location.hash === '#debug') && scrollY < 40, t: 0, marks: 0 }, again = $('#again'), IN = 4.9;
+const KEYS = [[0, 'far'], [.75, 'far'], [1.35, 'coil'], [1.62, 'hit'], [1.95, 'coil'], [2.25, 'hit'], [2.75, 'roar'], [3.65, 'roar'], [IN, null]];
+if (intro.on) root.classList.add('opening');
+cine.unlock = () => { audio(); voice.unlock(); }; cine.done = (cut) => { stir = performance.now(); if (cine.heard) { cine.unlock(); if (ac) voice.set(true); } if (cut) lightsOn(); else intro.since = 0; };
+function lightsOn() { if (cine.on) return cine.stop(true); if (!intro.on) return; intro.on = false; root.classList.remove('opening'); kept('seen', 1); if (film) { film.glass.u.uCrack.value = 0; film.glass.u.uFly.value = 9; } }
+function playIntro(dt) {
+  intro.since ||= performance.now(); intro.t += dt; const t = intro.t, mark = (n, at, fn) => { if (intro.marks < n && t >= at) { intro.marks = n; fn(); } }, u = film.glass.u;
+  mark(1, 1.60, () => { voice.ahead('hero'); if (voice.on) voice.file('q_letout'); film.hold('L', 11, 0, 0, P).project(camera); P.applyMatrix4(camera.projectionMatrixInverse).multiplyScalar(-10 / P.z / film.glass.m.scale.x); u.uAt.value.set(P.x, P.y); u.uCrack.value = .42; film.hit(1.1); blip(52, 0, .5, .4); blip(2600, 0, .2, .05); }); mark(2, 2.24, () => { u.uCrack.value = 3; film.hit(1.8); blip(46, 0, .7, .45); }); mark(3, 2.38, () => { u.uFly.value = .001; film.hit(2.4); shatter(); if (voice.on) voice.play('q_letout'); else roar(1.1); nameEl.classList.remove('smash'); void nameEl.offsetWidth; nameEl.classList.add('smash'); });
+  if (intro.marks >= 3) u.uFly.value += dt * .78; if (t > IN + .7 || performance.now() - intro.since > 11000) lightsOn();
+  let k = 0; while (k < KEYS.length - 2 && t > KEYS[k + 1][0]) k++; const [t0, a] = KEYS[k], [t1, b] = KEYS[k + 1], get = (n) => { const s = n ? OPEN[n] : TOUR.hero; return tall ? s.tall : s; }, e = clamp((t - t0) / (t1 - t0)), punch = b === 'hit'; return { a: get(a), b: get(b), e: punch ? e ** 3 : b === 'roar' ? 1 - (1 - e) ** 3 : soft(e), stiff: t < 2.4 ? 3.6 : t < IN - .6 ? 1.9 : 1 };
 }
+again.addEventListener('click', () => { audio(); voice.stop(); voice.told.delete('hero'); toBeat(0); cine.play(); Object.assign(intro, { on: true, t: 0, marks: 0, since: 0 }); film.glass.u.uFly.value = 0; film.glass.u.uCrack.value = 0; root.classList.add('opening'); });
 
 // ------------------------------------------------------------ frame
-const ptrTone = (r) => r.top < H * .9 && r.top + r.height > 0;
-const clock = { last: performance.now(), t: 0 }, ink = { light: new THREE.Color(0x0c0c0e), dark: new THREE.Color(0xf6f6f3) }, dustInk = { light: new THREE.Color(0x6b6b66), dark: new THREE.Color(0xffffff) };
-let booted = false, lastY = scrollY, vel = 0;
-function frame(now) {
-  requestAnimationFrame(frame);
-  if (document.hidden) { clock.last = now; return; }
-  if (now - clock.last < TOO_SOON) return;             // no need for more than about 60 to 100 frames a second
-  const raw = (now - clock.last) / 1000; clock.last = now;
-  advance(now, raw, Math.min(raw, .05), true);
+const clock = { last: performance.now(), seen: performance.now(), t: 0 }, aimAt = new THREE.Vector3(), countEl = $('.count'), countB = $('.count b'); let beat = 0, lastY = scrollY, vel = 0, pickK = 0;
+function frame(t) {
+  requestAnimationFrame(frame); if (document.hidden || cine.on) { clock.last = clock.seen = t; return; }
+  const idle = booted && t - stir > 6000 && !intro.on && !game.on && !chat.open && !voice.busy, due = govern.due((t - clock.seen) / 1000, idle); clock.seen = t; if (!due) return;
+  const raw = (t - clock.last) / 1000; clock.last = t; advance(raw, Math.min(raw, .05), true); if (booted) govern.drawn(raw, idle);
 }
-function advance(now, raw, dt, draw) {
-  if (stale && draw) { stale = false; resize(); }
-  clock.t += dt;
-  const y = nowY = scrollY, v = clamp((y - lastY) / Math.max(raw, .008) / 1400, -2.5, 2.5); lastY = y; vel = damp(vel, v, 9, dt);
-  ptr.nx = damp(ptr.nx, ptr.x / W * 2 - 1, 5, dt); ptr.ny = damp(ptr.ny, ptr.y / H * 2 - 1, 5, dt);
-  chrome(); if (!renderer) return;
-  turnDial(); turnSpiral();
-  const still = calm.matches, want = root.dataset.tone === 'dark' ? 1 : 0;
-  tone = still ? want : clamp(tone + Math.sign(want - tone) * dt / .38); if (Math.abs(want - tone) < .02) tone = want;
-  const u = room.userData.u; u.uTone.value = tone; u.uTime.value = clock.t; u.uAim.value.set(.5 + ptr.nx * .22, .56 - ptr.ny * .2);
-  const fall = y * at(WALL); room.position.y = ((fall % PITCH) + PITCH) % PITCH - PITCH * .3; room.rotation.y = still ? 0 : ptr.nx * .025;
-  const h = haze.userData.u; h.uScroll.value = y * unit; h.uTime.value = still ? 0 : clock.t; h.uPx.value = quality * 1.9; h.uTone.value = tone; h.uStir.value = damp(h.uStir.value, Math.abs(vel), 4, dt); h.uCold.value.lerpColors(dustInk.light, dustInk.dark, tone);
-  letterMat.color.lerpColors(ink.light, ink.dark, smooth(tone)); sun.intensity = mix(1.7, 2.3, tone);
-  for (const s of stages) {
-    const r = s === lockStage ? lockRect() : spot(s.el), bottom = r.top + r.height;
-    if (s.state === 'wait' && booted && r.top < H * 1.5 && bottom > -H * .5) wake(s);
-    if (s.state !== 'ready') continue;
-    const show = bottom > -H * .15 && r.top < H * 1.15 && r.width > 0;
-    s.holder.visible = show; if (s === lockStage && !show) swirl.visible = false; if (s.blot) s.blot.visible = show; if (!show) continue;
-    const [w, h] = s.obj.size, k = (s.opt.cover ? r.width / w : Math.min(r.width / w, r.height / h)) * unit;
-    const cx = (r.left + r.width / 2 - W / 2) * unit, cy = -(r.top + r.height / 2 - H / 2) * unit;
-    const p = still ? 0 : clamp((H / 2 - (r.top + r.height / 2)) / H, -1.2, 1.2);
-    // objects travel in from depth and settle as their section reaches the middle of the screen
-    const e = still || s === lockStage || s.opt.cover ? 0 : smooth((Math.abs(p) - .22) / .75) * Math.sign(p);
-    s.holder.position.set(cx, cy - e * 1.1, 0); s.holder.rotation.set(e * -.55, 0, e * .16); s.holder.scale.setScalar(k * (1 - .28 * Math.abs(e)));
-    if (!s.drag) { s.vyaw = damp(s.vyaw, 0, 3, dt); s.yaw = damp(s.yaw + s.vyaw * dt, Math.round(s.yaw / (Math.PI * 2)) * Math.PI * 2, 1.4, dt); }
-    s.obj.group.position.set(0, 0, 0);
-    s.obj.update({ t: clock.t, dt, p, mx: still ? 0 : ptr.nx, my: still ? 0 : ptr.ny, vel: still ? 0 : vel, yaw: s.yaw, still, near: ptr.y > r.top && ptr.y < bottom, px: quality });
-    if (s === lockStage) { const q = swirl.userData.u, on = booted && !still && ptrTone(r) ? 1 : 0; swirl.visible = q.uIn.value > .01 || on > 0; q.uIn.value = damp(q.uIn.value, on, 1.3, dt); q.uTime.value = clock.t; q.uTwist.value += vel * dt * 2.4; q.uPx.value = quality * 1.9; q.uTone.value = tone; q.uHeat.value = .55; q.uCold.value.lerpColors(dustInk.light, dustInk.dark, tone); swirl.position.set(cx, cy, 0); swirl.scale.setScalar(k); swirl.rotation.set(.35, 0, -.12); }
-    if (s.blot) { const z = WALL + .03, f = (D - z) / D, [a, b] = s.obj.caustic; s.blot.position.set(cx * f + 1, cy * f - 1.5, z); s.blot.scale.set(a * k * 2.1, b * k * 2.1, 1); }
+function advance(raw, dt, draw) {
+  if (stale) { stale = false; resize(); } clock.t += dt; if (!booted) return;
+  glideStep(raw); const y = scrollY, moved = y - lastY; if (Math.abs(moved) > .5) now.dir = Math.sign(moved); vel = damp(vel, clamp(moved / Math.max(raw, .008) / 1400, -2.5, 2.5), 9, dt); lastY = y; now.y = y; Object.assign(now, place(y));
+  ptr.nx = damp(ptr.nx, ptr.px / W * 2 - 1, 6, dt); ptr.ny = damp(ptr.ny, ptr.py / H * 2 - 1, 6, dt); ptr.x = ptr.px / W * 2 - 1; ptr.y = 1 - ptr.py / H * 2;
+  const still = calm.matches, open = intro.on ? playIntro(Math.min(raw, .1)) : null, i = now.i, e = still ? (now.e > .5 ? 1 : 0) : soft(now.e);
+  showText(open ? (intro.t > 3.3 ? 0 : -1) : now.e < .16 ? i : now.e > .80 ? i + 1 : -1); const at = open || chat.open ? -2 : now.text; if (at !== saidAt) { if (at >= 0 && saidAt !== at) { voice.scene(beats[at].name); if (at < LAST) voice.ahead(beats[at + 1].name); } else if (at === -1 && !chat.open) voice.leave(); saidAt = at; } again.classList.toggle('off', !!open || now.text !== 0 || chat.open); again.hidden = false;
+  bigs.forEach((c, k) => c.classList.toggle('on', k === now.text));
+  // ---- which two scenes, and how far between them
+  let a = shotOf(i), b = i < LAST ? shotOf(i + 1) : a, k = e, stiff = 1; if (open) { a = open.a; b = open.b; k = open.e; stiff = open.stiff; }
+  const close = game.on ? 1 : 0; zoom = still ? close : damp(zoom, close, 4, dt); if (Math.abs(zoom - close) < .003) zoom = close; playGame(dt); if (zoom > 0 && !open) { a = k > .5 ? b : a; b = tall ? PICK.tall : PICK; k = soft(zoom); }
+  talkK = still ? +chat.open : damp(talkK, chat.open ? 1 : 0, chat.open ? 3.4 : 5, dt); if (talkK < .002) talkK = 0; if (talkK > 0 && !open) { const T = tall ? TALK.tall : TALK, m = MOOD[chat.thinking ? 'think' : chat.mood] || MOOD.cold; for (const n in face) face[n] = still ? m[n] : damp(face[n], m[n], 5, dt); a = k > .5 ? b : a; k = soft(talkK); b = { ...T, brow: face.brow, up: face.up, open: face.open, fire: face.fire, glow: face.glow, lean: face.lean, cm: T.cm * face.zoom, head: [0, 0, face.tilt] }; }
+  const lead = k > .5 ? b : a, aimN = lead.aim === 'pick' ? PICKS[picked] : lead.aim, aim = aimN && things[aimN]?.pos ? aimAt.copy(things[aimN].pos) : null;
+  film.update({ a, b, e: k, via: open || zoom > 0 || talkK > 0 ? null : b.via, voice: still ? 0 : voice.level(dt), loud: voice.mood === 'rage' || voice.mood === 'angry', dt, t: clock.t, still, ptr, W, H, aim, aimed: lead.aimed, stiff, drift: y / H * 14, sway: sway = open || still ? 0 : damp(sway, now.q || 0, 9, dt) });
+  // ---- the index deals through the projects until someone points at one
+  if (beats[i].name === 'index' && now.e < .1) { auto += dt; if (auto > 2.1 && !still) { auto = 0; choosePick((picked + 1) % 8); } } if (beats[i].name === 'eyes' && now.e < .1) { bugAuto += dt; if (bugAuto > 4.2 && !still) { bugAuto = 0; chooseBug((bug + 1) % 3); } }
+  // ---- things
+  const ta = a.things || {}, tb = b.things || {}, st = lockStage.obj?.state; for (const s of order) {
+    let A = ta[s.name], B = tb[s.name], ka = 1 - smooth(k * 2.1), kb = smooth(k * 2.1 - 1.1); if (PICKS.includes(s.name)) { const on = PICKS[picked] === s.name; if (ta.pick && on) A = ta.pick; if (tb.pick && on && !B) B = tb.pick; if (tb.pick && !on && !B) B = null; }
+    if (/^amber/.test(s.name)) { const n = +s.name[5], q = `amber${(n - bug + 3) % 3}`; if (ta.amber0) A = ta[q]; if (tb.amber0) B = tb[q]; }
+    const want = A && B ? 1 : A ? ka : B ? kb : 0; s.a = still ? want : damp(s.a, want, want > s.a ? 9 : 14, dt); if (s.state === 'wait' && (A || B)) wake(s); if (s.state !== 'ready') continue; const show = s.a > .004; s.holder.visible = show; if (!show) { s.dwell = 0; s.pos = null; continue; }
+    const put = (T, out) => (T.hold ? film.hold(T.hold, T.along, T.up, T.side || 0, out) : out.set(...T.at)), T = A || B || s.last; if (!T) continue; s.last = T; put(T, P); let cm = T.cm, rot = T.rot || [0, 0, 0]; if (A && B && A !== B) { const q = put(B, new THREE.Vector3()); P.lerp(q, k); cm = mix(A.cm, B.cm, k); const rb = B.rot || [0, 0, 0]; rot = rot.map((v, n) => mix(v, rb[n], k)); }
+    if (/^amber/.test(s.name) && !still) { s.spot ||= P.clone(); s.spot.lerp(P, 1 - Math.exp(-6 * dt)); P.copy(s.spot); }
+    (s.pos ||= new THREE.Vector3()).copy(P); const [w, h] = s.obj.size, scale = cm / h * smooth(s.a); s.holder.position.copy(P); s.holder.position.y -= (1 - s.a) * 9; s.holder.scale.setScalar(Math.max(.0001, scale)); s.holder.rotation.set(rot[0], rot[1] + (1 - s.a) * 2.2 * (B && !A ? 1 : -1), rot[2]);
+    if (!(grab.on && grab.s === s)) { s.vyaw = damp(s.vyaw, 0, 3, dt); s.yaw = damp(s.yaw + s.vyaw * dt, Math.round(s.yaw / 6.2832) * 6.2832, 1.4, dt); }
+    if (!s.shown && !still && s.opt.demo && s.a > .97 && now.e < .02 && !ta.pick) { s.dwell = (s.dwell || 0) + dt; if (s.dwell > .5) { s.shown = true; s.opt.demo(s.obj); } }
+    if (s.name === 'dial') s.obj.month = +jobs[clamp((now.e > .5 ? i + 1 : i) - beats.findIndex((q) => q.name === 'job1'), 0, 2)].dataset.month; if (s.name === 'lock' && st) { st.burstTo = 0; st.spin = 0; st.roam = 0; if (game.on) { st.slideTo = 5.4; st.turnTo = game.won ? 1 : 0; } else { st.slideTo = 0; st.turnTo = heroTurn; } } if (/^amber/.test(s.name)) s.obj.hover = +s.name[5] === bug;
+    s.obj.update({ t: clock.t, dt, p: 0, mx: still ? 0 : ptr.nx, my: still ? 0 : ptr.ny, vel: still ? 0 : vel, yaw: s.yaw, still, near: true, px: quality });
   }
-  drawTitles(dt, now);
-  if (!draw) return;
-  if (++beat % Q.every === 0 || Math.abs(vel) > .05) renderer.shadowMap.needsUpdate = true;
-  renderer.render(scene, camera);
-  if (booted) govern(raw);
+  // ---- the dial fills as you stay with it: eighteen caught at first, then all twenty-six
+  { const di = beats.findIndex((q) => q.name === 'dial'), on = now.text === di; dialT = on ? dialT + Math.min(raw, .3) : 0; const n = still ? 26 : on ? Math.min(26, Math.min(18, dialT * 22) + Math.max(0, dialT - 2.1) * 9) : 0; film.S.count = n; film.dial.u.uN.value = damp(film.dial.u.uN.value, n, 12, dt); countB.textContent = Math.round(n); countEl.style.opacity = on ? 1 : 0; film.dial.m.scale.setScalar(12 * (.6 + .4 * film.S.dial)); if (film.S.dial > .01) { film.dial.m.position.set(-1.2, -4.9, 26.6); film.dial.m.quaternion.copy(camera.quaternion); P.copy(film.dial.m.position).project(camera); countEl.style.transform = `translate(${((P.x + 1) / 2 * W).toFixed(1)}px,${((1 - P.y) / 2 * H).toFixed(1)}px)`; } }
+  // ---- lights off: the pointer is a torch
+  nightK = still ? +night : damp(nightK, night ? 1 : 0, 7, dt); if (nightK > .003) { scene.environmentIntensity *= 1 - .95 * nightK; alive.uKey.value = mix(alive.uKey.value, 2.6, nightK); alive.uGlow.value *= 1 - .9 * nightK; alive.uRim.value *= 1 - .95 * nightK; P.set(ptr.x, ptr.y, .5).unproject(camera).sub(camera.position).normalize(); alive.uKeyAt.value.lerp(P.multiplyScalar(film.dist * .62).add(camera.position), nightK); film.back.material.uniforms.uAmt.value *= 1 - nightK; }
+  if (!draw) return; renderer.holdGlass = Q.share && ++beat % 2 === 1; renderer.render(scene, camera);
 }
-let beat = 0;
-let stale = false;
-const base = { every: Q.every, glass: Q.glass }, full = quality;
-const govern = pacer(full, Math.min(full, .75), (q) => {
-  quality = q; Q.every = q < full ? Math.min(3, base.every + 1) : base.every;
-  if (renderer) renderer.transmissionResolutionScale = Math.max(.42, base.glass * q / full);
-  stale = true;                                      // applied just before the next frame is drawn, so nothing flickers
-});
-addEventListener('resize', () => { stale = true; }); resize();
+let dialT = 0, sway = 0;
+function resize() { W = innerWidth; H = innerHeight; if (renderer) { W = $('#gl').clientWidth || W; H = $('#gl').clientHeight || H; camera.aspect = W / H; camera.updateProjectionMatrix(); renderer.setPixelRatio(quality); renderer.setSize(W, H, false); } const i = now.i, e = now.e; measure(); fit(); if (booted && !root.classList.contains('flat')) { const b = beats[i]; if (e < .01) { const y = middle(b); if (Math.abs(place(scrollY).i - i) > 0) scrollTo({ top: y, behavior: 'instant' }); } } }
+const govern = pacer(quality, Math.min(quality, Q.tier ? .8 : .7), (q) => { quality = q; renderer?.setPixelRatio(q); }); addEventListener('resize', () => { stale = true; });
 
-const load = $('#load');
-if (lockStage) {
-  let got = 0; O.setOnBytes(() => { got++; if (!booted) load.textContent = `Loading the lock, ${Math.min(99, Math.round(got / 3 * 100))}%`; });
-  Promise.all([wake(lockStage), warm(room), O.glyphs().then((g) => { glyphs = g; }), document.fonts?.ready]).then(() => {
-    titles.forEach(measure); booted = true; root.classList.add('gl'); load.textContent = ''; turnBtn.disabled = false;
-    if (lockStage.obj) lockStage.obj.state.age = 0;
-    // Then bring in the rest one at a time, in page order, while the visitor is still reading.
-    const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 120)));
-    (async () => { await new Promise((ok) => setTimeout(ok, 2600)); for (const s of stages) { await idle(); await wake(s); } })();
-  }).catch((e) => { console.error(e); load.textContent = ''; });
-} else load.textContent = '';
-addEventListener('load', () => { remember(); titles.forEach(measure); });
-if ('ResizeObserver' in window) new ResizeObserver(() => { remember(); }).observe($('main'));
-requestAnimationFrame(frame);
-if (location.hash === '#debug') window.__site = { stages, renderer, scene, camera, advance, Q, get booted() { return booted; }, skip(sec) { for (let i = 0; i < sec * 30; i++) advance(performance.now(), 1 / 30, 1 / 30, false); } };
+const load = $('#load'), flat = () => { root.classList.remove('film', 'opening'); root.classList.add('flat'); beats.forEach((b) => b.el.classList.add('on')); again.hidden = true; load.textContent = ''; }; if (!renderer) voice.told.add('hero');
+const more = extras({ $, $$, askGate, say, blip, audio, chime, NOTES, setNight, isNight: () => night, startGame, travel, has3d: !!renderer, lightsOn, meet: () => chat.show(), cheer: () => { film?.say(1.6); film?.jolt(2); } });
+if (!renderer) flat();
+else {
+  root.classList.add('film'); resize(); beats[place(scrollY).i].el.classList.add('on'); now.text = place(scrollY).i; load.textContent = 'Waking the robot';
+  const slow = setTimeout(() => { if (!booted) load.textContent = 'Still loading the 3D. You can scroll already.'; }, 9000);
+  Promise.all([makeFilm({ scene, camera, calls: { servo, clang } }), document.fonts?.ready]).then(async ([f]) => {
+    film = f; fit(); film.glass.u.uFly.value = intro.on ? 0 : 9; film.glass.m.visible = true; film.bars.g.visible = true; await warm(scene); clearTimeout(slow); if (location.hash.length > 1 && location.hash !== '#debug') { const el = document.getElementById(location.hash.slice(1)); if (el) { const b = beats.find((q) => q.sec === el); if (b) scrollTo({ top: middle(b), behavior: 'instant' }); } }
+    booted = true; now.text = -2; root.classList.add('gl'); load.textContent = ''; clock.last = performance.now();
+    const idle = () => new Promise((ok) => (window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 900 }) : setTimeout(ok, 120))); await new Promise((ok) => setTimeout(ok, intro.on ? 5200 : 900)); for (const s of order) { await idle(); await wake(s); if (s === lockStage) turnBtn.disabled = $('#pick').disabled = false; }
+  }).catch((e) => { console.error(e); renderer = null; flat(); });
+  requestAnimationFrame(frame);
+}
+if (location.hash === '#debug') window.__site = { voice, chat, THREE, scene, camera, renderer, things, order, beats, now, TOUR, OPEN, intro, game, glide, startGame, setPin, setNight, lightsOn, toBeat, choosePick, chooseBug, turned, judge: more.judge, Q, govern, alive, get film() { return film; }, get booted() { return booted; }, advance, wake, async at(n, sec = 1.5) { lightsOn(); const b = typeof n === 'number' ? beats[n] : beats.find((q) => q.name === n); glide.on = false; scrollTo({ top: middle(b), behavior: 'instant' }); Object.assign(now, place(scrollY)); for (const k of Object.keys(shotOf(b.i).things)) { const t = things[k === 'pick' ? PICKS[picked] : k]; if (t?.state === 'wait') await wake(t); } this.skip(sec); }, skip(sec) { for (let i = 0; i < sec * 30; i++) advance(1 / 30, 1 / 30, false); advance(1 / 60, 1 / 60, true); } };

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { COUNT, SHAPES } from './shapes.js';
 import { ACCENT, Q, lacquer, satin, steel, gunmetal, black, white, accent, glass, glassShadow } from './studio.js';
+import { grab } from './far.js';
 
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -35,7 +36,7 @@ export function build(list) {
 }
 function load(name) {
   return cache[name] ||= (async () => {
-    const r = await fetch(`./models/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    const r = await grab(`models/${name}.json`); if (!r.ok) throw new Error(`${name}: ${r.status}`);
     const text = await r.text(); onBytes(name, text.length); return build(JSON.parse(text));
   })();
 }

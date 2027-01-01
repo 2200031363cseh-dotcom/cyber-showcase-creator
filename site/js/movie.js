@@ -1,5 +1,6 @@
 // The opening film: a night at the desk, a mind that wakes up, and a button. It ends in the dark, where the live robot takes over.
-// This file loads nothing else, so the film can start while the 3D is still on its way.
+// This file loads next to nothing, so the film can start while the 3D is still on its way.
+import { far } from './far.js';
 const root = document.documentElement, box = document.getElementById('movie'), v = box.querySelector('video'), loud = document.getElementById('movie-sound'), over = [...document.querySelectorAll('header,main,#reel')], gate = document.getElementById('start');
 const wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash && scrollY < 40 && !navigator.connection?.saveData;
 let watch = 0, tried = false, last = -1, still = 0;
@@ -7,7 +8,7 @@ export const cine = {
   on: false, sound: true, waiting: false, done: null,
   play() {
     if (cine.on) return; cine.on = true; tried = false; last = -1; still = 0; box.hidden = false; root.classList.add('cinema'); over.forEach((e) => { e.inert = true; });
-    const src = innerWidth / innerHeight < .9 ? 'film/opening-tall.mp4' : 'film/opening.mp4'; if (v.getAttribute('src') !== src && !v.src.startsWith('blob:')) v.src = src; try { v.currentTime = 0; } catch { /* not loaded yet */ }
+    const src = far.base + (innerWidth / innerHeight < .9 ? 'film/opening-tall.mp4' : 'film/opening.mp4'); if (v.getAttribute('src') !== src && !v.src.startsWith('blob:')) v.src = src; try { v.currentTime = 0; } catch { /* not loaded yet */ }
     v.muted = !cine.sound; label(); start(); clearInterval(watch); watch = setInterval(look, 500); requestAnimationFrame(words);
   },
   // Leaves the film. `cut` is true when someone skipped it.
@@ -22,10 +23,12 @@ const start = () => v.play().then(() => { if (cine.on && !v.muted) cine.unlock?.
 function ask() { cine.waiting = true; clearInterval(watch); gate.hidden = false; box.classList.add('asking'); }
 function enter(loudly) { gate.hidden = true; box.classList.remove('asking'); cine.waiting = false; cine.sound = loudly; v.muted = !loudly; label(); if (loudly) cine.unlock?.(); try { v.currentTime = 0; } catch { /* not loaded yet */ } last = -1; still = 0; start(); clearInterval(watch); watch = setInterval(look, 500); }
 document.getElementById('start-on').addEventListener('click', () => enter(true)); document.getElementById('start-off').addEventListener('click', () => enter(false));
+// The film comes from the second host first. If it fails or stands still there, the copy next to the page takes over at the same moment.
+function near() { const s = v.getAttribute('src') || ''; if (!far.base || !s.startsWith(far.base)) return false; const at = v.currentTime; v.src = s.slice(far.base.length); far.base = ''; v.currentTime = at; still = 0; if (!cine.waiting) start(); return true; }
 // If the film stands still for six seconds, the page goes on without it.
-function look() { if (document.hidden) { still = 0; return; } if (v.currentTime !== last) { last = v.currentTime; still = 0; } else if ((still += .5) >= 6) cine.stop(); }
+function look() { if (document.hidden) { still = 0; return; } if (v.currentTime !== last) { last = v.currentTime; still = 0; } else if ((still += .5) >= 6) cine.stop(); else if (still >= 3) near(); }
 // Some browsers cannot read a film in pieces from every host: fetch it whole, once.
-v.addEventListener('error', async () => { if (!cine.on) return; if (tried) return cine.stop(); tried = true; try { const r = await fetch(v.getAttribute('src')); if (!r.ok) throw 0; const b = await r.blob(); if (!cine.on) return; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); still = 0; start(); } catch { cine.stop(); } });
+v.addEventListener('error', async () => { if (!cine.on || near()) return; if (tried) return cine.stop(); tried = true; try { const r = await fetch(v.getAttribute('src')); if (!r.ok) throw 0; const b = await r.blob(); if (!cine.on) return; v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' })); still = 0; start(); } catch { cine.stop(); } });
 v.addEventListener('ended', () => cine.stop());
 loud.addEventListener('click', () => { v.muted = !v.muted; cine.sound = !v.muted; v.volume = .9; label(); if (cine.sound) cine.unlock?.(); });
 document.getElementById('movie-skip').addEventListener('click', () => cine.stop(true));

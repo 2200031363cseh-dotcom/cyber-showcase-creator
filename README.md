@@ -1,9 +1,13 @@
 # Veera Siva Abhishek, portfolio
 
-Static site served by Render from the `site` folder of this branch. No build step.
+Live at https://veera-siva-abhishek.onrender.com/. Render serves the `site` folder of this branch. There is no build step, and pushing to this branch updates the live site.
 
-- `site/index.html`, `site/css`, `site/js`: the page, its styles and its 3D code (Three.js)
+- `site/index.html`, `site/css`, `site/js`: the page, its styles and its 3D code (Three.js, in `site/vendor`)
+- `site/film`: the opening film, wide and tall
+- `site/voice`: the recorded lines of the robot
 - `site/models`: 3D models as JSON
 - `site/resume`: resume PDFs offered for download
 
-Pushing to this branch updates the live site. The earlier portfolio is on `main`.
+Visitors load the film, the voices and the models from GitHub Pages (the `gh-pages` branch, folder `v1`). The copies here are the backup, used when GitHub Pages is slow or down. The `files` tag in `site/index.html` sets that address.
+
+The earlier portfolio is on `main`.

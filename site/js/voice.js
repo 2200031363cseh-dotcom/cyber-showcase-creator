@@ -1,6 +1,7 @@
 // Everything you hear being said. Recorded lines play from small files; answers made up on the spot use the browser's own voice, pushed down low.
 // The loudness of the robot's voice, from 0 to 1, moves its jaw.
 import { LINES, SCENES, AT } from './lines.js';
+import { grab } from './far.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const box = document.getElementById('caption'), synth = window.speechSynthesis || null;
 
@@ -32,7 +33,7 @@ export function makeVoice(audio) {
   // One sentence at a time, each for as long as its share of the line
   let turn = 0; function captions(who, text, len) { const parts = text.match(/[^.!?]+[.!?]+["”’)]*\s*/g) || [text], join = []; for (const p of parts) { if (join.length && (join.at(-1) + p).length < 46) join[join.length - 1] += p; else join.push(p); } const all = join.reduce((a, p) => a + p.length + 6, 0), me = ++turn; let at = 0; for (const p of join) { setTimeout(() => { if (me === turn) caption(who, p.trim()); }, at); at += (p.length + 6) / all * len * 1000; } }
   function caption(who, text) { if (!text) { turn++; box.classList.remove('on'); document.documentElement.classList.remove('saying'); return; } box.classList.toggle('radio', who === 'H'); box.replaceChildren(); if (who === 'H') { const b = document.createElement('b'); b.textContent = 'Abhishek '; box.append(b); } box.append(text); box.classList.add('on'); document.documentElement.classList.add('saying'); }
-  const packs = {}; const pack = (n) => (packs[n] ||= fetch(`voice/${n}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch((e) => { delete packs[n]; throw e; }));
+  const packs = {}; const pack = (n) => (packs[n] ||= grab(`voice/${n}.mp3`).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).catch((e) => { delete packs[n]; throw e; }));
   async function file(id) { if (!files.has(id)) files.set(id, pack(AT[id][0]).then((b) => ac.decodeAudioData(b.slice(AT[id][1], AT[id][1] + AT[id][2]))).catch(() => { files.delete(id); return null; })); return files.get(id); }
   function sound(buf, who) { return new Promise((ok) => { const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.connect(g).connect(who === 'H' ? radioBus : robotBus); const done = () => { if (playing?.n === n) playing = null; ok(); }; playing = { n, g, done }; n.onended = done; n.start(); }); }
   // The browser's voice: the deepest English man it has

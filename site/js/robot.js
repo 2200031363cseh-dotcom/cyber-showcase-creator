@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { build } from './objects.js';
 import { ACCENT } from './studio.js';
 import { grain } from './surface.js';
+import { grab } from './far.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 // Shared by every part: how hard it is running, the light behind it, the lamp beside it, and the time.
@@ -82,7 +83,7 @@ function weld(list, bones, M, flip = 1) {
 }
 const aimer = new THREE.Quaternion(), tip = V();
 export async function robot() {
-  const r = await fetch('./models/robot.json'); if (!r.ok) throw new Error('robot: ' + r.status); const { gz } = await r.json(), bytes = Uint8Array.from(atob(gz), (c) => c.charCodeAt(0)); await rest();
+  const r = await grab('models/robot.json'); if (!r.ok) throw new Error('robot: ' + r.status); const { gz } = await r.json(), bytes = Uint8Array.from(atob(gz), (c) => c.charCodeAt(0)); await rest();
   const D = JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); await rest();
   const src = build(D.head); await rest(); const limb = build(D.arm); await rest(); const M = materials(), get = (n) => src.getObjectByName(n);
   // the body is one tree of joints: chest, neck, head, and everything that moves on the head
